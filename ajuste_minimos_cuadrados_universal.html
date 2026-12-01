@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajuste por mínimos cuadrados: lineal, potencial o exponencial — laboratorio interactivo</title>
+<style>
+/* ============================================================
+   TEMA OSCURO (único modo). Variables de color reutilizables.
+   Cada sumatoria tiene SU color y se conserva en toda la página:
+   tabla -> ecuaciones -> reemplazo (así se "ve" de dónde sale cada número).
+   ============================================================ */
+:root{
+  --bg:#0b0f16; --panel:#121823; --panel2:#18202e; --borde:#273245;
+  --texto:#e8eef7; --suave:#93a1b5; --acento:#58a6ff; --acento2:#f0883e;
+  --ok:#3fb950; --mal:#f85149;
+  --n:#e3b341; --sx:#58a6ff; --sy:#3fb950; --sxy:#f0883e; --sx2:#bc8cff; --sy2:#ff7b72;
+  --x0:#d6deea; --ac2:#ffb86b; --D:#39d0d8; --Ac:#ffd479; --Bc:#79e0a1; --rc:#f78fb3; --ssr:#ff9e64; --s:#7dd3fc;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--texto); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(1200px 600px at 10% -10%, #14213a 0%, transparent 60%),
+             radial-gradient(900px 500px at 100% 0%, #241438 0%, transparent 55%), var(--bg);
+  min-height:100vh;
+}
+.contenedor{max-width:1080px; margin:0 auto; padding:26px 18px 80px}
+h1{margin:0 0 4px; font-size:clamp(1.5rem,3.4vw,2.2rem); letter-spacing:.2px;
+   background:linear-gradient(90deg,#8ec5ff,#c4a7ff,#ffb48a); -webkit-background-clip:text; background-clip:text; color:transparent}
+.sub{color:var(--suave); margin:0 0 14px}
+code{background:#0b111b; border:1px solid var(--borde); padding:1px 6px; border-radius:6px; font-size:.92em}
+
+/* barra de opciones superior */
+.barra{display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:10px 0 14px}
+.barra label{color:var(--suave); font-size:.9rem}
+select,.barra button{background:var(--panel2); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:7px 10px; font-size:.92rem}
+
+/* indicador de pasos */
+.pasos{list-style:none; display:flex; flex-wrap:wrap; gap:8px; padding:0; margin:0 0 6px}
+.pasos li{padding:5px 12px; border-radius:999px; border:1px solid var(--borde); color:var(--suave); font-size:.85rem; background:var(--panel)}
+.pasos li.hecho{color:#9be9a8; border-color:#245c33}
+.pasos li.activo{color:#fff; border-color:var(--acento); background:linear-gradient(135deg,#1f3b6b,#3b2a6b); box-shadow:0 0 14px rgba(88,166,255,.35)}
+
+/* tarjetas (una por etapa) */
+.card{background:var(--panel); border:1px solid var(--borde); border-radius:18px; padding:22px; margin:20px 0;
+      box-shadow:0 10px 30px rgba(0,0,0,.35); animation:aparece .55s ease both}
+.card[hidden]{display:none}
+@keyframes aparece{from{opacity:0; transform:translateY(16px)} to{opacity:1; transform:none}}
+.card h2{margin:0 0 6px; font-size:1.25rem; display:flex; align-items:center; gap:10px}
+.num{display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%;
+     background:linear-gradient(135deg,#2f81f7,#7c3aed); color:#fff; font-size:.95rem}
+.lead{color:var(--suave); margin:2px 0 14px}
+.tip{background:#0d1522; border:1px dashed #2b3b57; border-radius:12px; padding:10px 14px; color:#b8c6da; font-size:.93rem; margin:10px 0}
+details.nota{background:#0d1522; border:1px solid #22314a; border-radius:12px; padding:8px 14px; margin:10px 0}
+details.nota summary{cursor:pointer; color:#9ecbff}
+details.nota input{background:#0b111b; color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:6px 10px}
+
+/* botones */
+.acciones{display:flex; flex-wrap:wrap; gap:10px; margin-top:16px}
+button{font:inherit; cursor:pointer}
+.pri{background:linear-gradient(135deg,#2f81f7,#7c3aed); color:#fff; border:0; padding:11px 20px; border-radius:11px; font-weight:600;
+     box-shadow:0 6px 18px rgba(79,70,229,.35); transition:transform .15s, box-shadow .15s}
+.pri:hover{transform:translateY(-2px); box-shadow:0 10px 24px rgba(79,70,229,.5)}
+.sec{background:var(--panel2); color:var(--texto); border:1px solid var(--borde); padding:10px 16px; border-radius:11px}
+.sec:hover{border-color:var(--acento)}
+button[hidden]{display:none}
+button.x{background:transparent; border:0; color:var(--suave); padding:2px 8px; border-radius:6px}
+button.x:hover{color:var(--mal); background:#2a1517}
+
+/* tablas */
+.tablewrap{overflow-x:auto; border:1px solid var(--borde); border-radius:12px; background:#0d131c}
+.tabla{border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums}
+.tabla th,.tabla td{padding:8px 14px; border-bottom:1px solid #1d2738; text-align:right; white-space:nowrap}
+.tabla th{background:var(--panel2); font-weight:600}
+.tabla.compacta th,.tabla.compacta td{padding:8px 9px; font-size:.93rem}
+.tabla.compacta th{white-space:normal; vertical-align:bottom}
+.tabla th:first-child,.tabla td:first-child{text-align:center; color:var(--suave)}
+.tabla tr.sumas td{border-top:2px solid var(--acento); background:#101a2b; font-weight:700}
+.tabla .nuevo{animation:destello 1.6s ease-out}
+@keyframes destello{0%{background:rgba(88,166,255,.5)} 100%{background:transparent}}
+@keyframes tiembla{25%{transform:translateX(-4px)} 75%{transform:translateX(4px)}}
+/* celdas del ingreso por columnas (estilo hoja de cálculo) */
+input.celda{width:100%; min-width:130px; background:transparent; color:var(--texto); border:1px solid transparent; border-radius:8px;
+            padding:7px 10px; font:inherit; text-align:right; outline:none; font-variant-numeric:tabular-nums}
+input.celda[data-col=x]{color:var(--sx)} input.celda[data-col=y]{color:var(--x0)}
+input.celda:hover{border-color:#2b3b57}
+input.celda:focus{border-color:var(--acento); background:#0a1019; box-shadow:0 0 0 3px rgba(88,166,255,.25)}
+input.celda.pend{border:1px dashed var(--acento); background:#0f1a2b}
+input.celda.mal{border-color:var(--mal); animation:tiembla .3s}
+.vacio{color:#3a465a; display:block; text-align:right; padding:7px 14px}
+.tabla th.activa{box-shadow:inset 0 -3px 0 currentColor}
+.msg{min-height:1.4em; margin-top:8px; font-size:.92rem; color:var(--suave)}
+.msg.err{color:#ff9b94}
+tr.hl td{background:rgba(240,136,62,.18)}
+
+/* clases de color por magnitud */
+.c-n{color:var(--n)} .c-sx{color:var(--sx)} .c-sy{color:var(--sy)} .c-sxy{color:var(--sxy)}
+.c-sx2{color:var(--sx2)} .c-sy2{color:var(--sy2)} .c-D{color:var(--D)}
+.c-y0{color:var(--x0)} .c-a,.c-da{color:var(--ac2)}
+.c-A,.c-dA{color:var(--Ac)} .c-B,.c-dB{color:var(--Bc)} .c-r{color:var(--rc)} .c-ssr{color:var(--ssr)} .c-s{color:var(--s)}
+
+/* fórmulas (sin librerías externas: fracciones y raíces con CSS) */
+.formula{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",Georgia,serif; font-size:1.18rem; line-height:2.1; overflow-x:auto; padding:2px 0}
+.formula i{font-style:italic}
+.frac{display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; margin:0 .3em}
+.frac>.nu{padding:0 .35em; border-bottom:1.6px solid currentColor; line-height:1.5}
+.frac>.de{padding:0 .35em; line-height:1.5}
+.sqrt{display:inline-flex; align-items:stretch; vertical-align:middle}
+.sqrt>.rd{font-size:1.5em; line-height:1}
+.sqrt>.rc{border-top:1.6px solid currentColor; padding:0 .25em; margin-top:.2em}
+.ecs{display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:14px}
+.ec{background:#0d1522; border:1px solid #22314a; border-radius:14px; padding:12px 16px}
+.ec h3{margin:0; font-size:.92rem; color:#9ecbff; font-weight:600}
+.ec p{margin:2px 0 0; color:var(--suave); font-size:.88rem}
+.principio{background:linear-gradient(135deg,#142a4a,#2a1a4a); border:1px solid #35507f; border-radius:14px; padding:14px 18px; margin:6px 0 16px}
+.leyenda{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
+.chip{border:1px solid currentColor; border-radius:999px; padding:2px 12px; font-size:.9rem; background:#0d1522}
+
+/* reemplazo paso a paso */
+.paso{background:#0d1522; border:1px solid #22314a; border-left:4px solid var(--acento); border-radius:12px; padding:12px 16px; margin:12px 0}
+.paso.aparece{animation:aparece .6s ease both}
+.paso h3{margin:0 0 4px; font-size:1rem; color:#9ecbff}
+.paso .sim{opacity:.75}
+.paso .res{font-size:1.05em}
+.dos{display:grid; grid-template-columns:1.1fr 1fr; gap:14px; align-items:start}
+@media(max-width:820px){.dos{grid-template-columns:1fr}}
+
+/* gráficos */
+.cw{background:#0d131c; border:1px solid var(--borde); border-radius:14px; position:relative}
+canvas{width:100%; height:380px; display:block}
+.marcador{display:flex; flex-wrap:wrap; gap:18px; margin-top:8px; font-size:.95rem}
+.marcador b{font-variant-numeric:tabular-nums}
+
+/* tarjetas de resultados */
+.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:8px 0 16px}
+.kpi{background:linear-gradient(160deg,#101a2b,#0d1522); border:1px solid #2a3b57; border-radius:14px; padding:14px 16px}
+.kpi small{color:var(--suave)}
+.kpi .grande{font-family:"Cambria Math",Georgia,serif; font-size:1.5rem; margin:4px 0; font-variant-numeric:tabular-nums}
+.ecuacion{background:linear-gradient(135deg,#142a4a,#2a1a4a); border:1px solid #35507f; border-radius:14px; padding:12px 18px; text-align:center; margin:8px 0 16px}
+.ecuacion .formula{font-size:1.6rem}
+.caja{display:inline-block; border:2px solid currentColor; border-radius:12px; padding:6px 14px; background:rgba(255,255,255,.04); box-shadow:0 0 0 4px rgba(255,255,255,.03), 0 0 18px -6px currentColor}
+.kpi.dest{border-width:2px}
+.ecuacion{border:2px solid #6d8fd6}
+.ecuacion .caja{border-color:#9db4ee; padding:8px 22px; margin-top:6px}
+
+.gauge{position:relative; height:12px; border-radius:7px; margin:12px 4px 4px; background:linear-gradient(90deg,#58a6ff,#273245 50%,#f0883e)}
+.gauge .mk{position:absolute; top:-5px; width:4px; height:22px; border-radius:2px; background:#fff; box-shadow:0 0 8px #fff}
+.gauge-et{display:flex; justify-content:space-between; font-size:.75rem; color:var(--suave)}
+.pie{color:var(--suave); font-size:.85rem; margin-top:30px; text-align:center}
+
+/* linealización animada: cada línea del álgebra aparece escalonada */
+.lin-box{background:linear-gradient(135deg,#142a4a,#2a1a4a); border:1px solid #35507f; border-radius:14px; padding:12px 18px; margin:6px 0 16px}
+.alg{display:grid; grid-template-columns:240px 1fr; gap:10px; align-items:center; border-bottom:1px dashed #2b3b57; opacity:0; animation:aparece .7s ease forwards}
+.alg-t{color:var(--suave); font-size:.88rem}
+.alg.fin{border-bottom:0; background:rgba(255,255,255,.04); border-radius:10px; padding:2px 10px; margin-top:6px}
+.alg.fin .formula{font-size:1.5rem}
+@media(max-width:700px){.alg{grid-template-columns:1fr; gap:0}}
+.subtit{margin:18px 0 4px; color:#9ecbff; font-size:1rem}
+.nota-esc{color:var(--suave); font-size:.92rem; margin-top:6px; min-height:1.4em}
+
+/* diagnóstico de modelos */
+.dgrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; margin:10px 0}
+.dg{background:linear-gradient(160deg,#101a2b,#0d1522); border:1px solid #2a3b57; border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px}
+.dg.top{border:2px solid #ffd479; box-shadow:0 0 22px -8px #ffd479}
+.dg.off{opacity:.6}
+.dg canvas{height:240px}
+.dg-t{display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:26px}
+.dg-e{color:var(--suave); font-size:.92rem}
+.insignia{background:#ffd479; color:#1b1500; border-radius:999px; padding:2px 10px; font-size:.78rem; font-weight:700; white-space:nowrap}
+.dg-r{font-family:"Cambria Math",Georgia,serif; font-size:1.25rem}
+.dg-no{color:#ff9b94; height:240px; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 12px}
+.dg button{margin-top:auto}
+.dg button[disabled]{opacity:.45; cursor:not-allowed}
+</style>
+</head>
+<body>
+<div class="contenedor">
+
+  <!-- ===================== ENCABEZADO ===================== -->
+  <h1>Ajuste por mínimos cuadrados</h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="barra">
+    <label>Notación
+      <select id="selNot">
+        <option value="auto">Automática (recomendada)</option>
+        <option value="cientifica">Siempre científica</option>
+        <option value="decimal">Siempre decimal</option>
+      </select>
+    </label>
+    <label>Separador decimal
+      <select id="selSep"><option value=",">coma (2,20)</option><option value=".">punto (2.20)</option></select>
+    </label>
+    <button id="btnReiniciar" class="sec">↺ Reiniciar todo</button>
+    <button id="btnCambiar" class="sec" hidden>⇄ Cambiar de modelo</button>
+  </div>
+  <ol class="pasos" id="pasos"></ol>
+
+  <!-- ===================== 1. DATOS ===================== -->
+  <section class="card" id="secDatos">
+    <h2><span class="num">1</span> Ingreso de datos</h2>
+    <p class="lead">Escribe los datos <b>originales</b> (sin logaritmos). La tabla se llena <b>por columnas</b>: primero todos los valores de <b>x</b> (cada <b>Enter</b> baja a la fila siguiente)
+      y después los de <b>y</b>. Para cerrar la columna x, pulsa <b>Enter sobre una celda vacía</b> (o el botón «Terminé x»).
+      Al continuar verás un <b>diagnóstico</b> con los tres modelos (lineal, potencial y exponencial) para elegir el más adecuado.</p>
+
+    <details class="nota">
+      <summary>🔬 Notación científica: cómo escribirla (recomendado)</summary>
+      <p>Usa la letra <b>e</b> como en una calculadora: <code>1,5e-3</code> = 1,5×10⁻³. También se aceptan
+         <code>1.5E-3</code>, <code>1,5×10^-3</code> y <code>1.5x10^-3</code>. Punto o coma decimal, ambos valen.</p>
+      <p>Probador: <input id="probNot" placeholder="ej: 2,5e-4" autocomplete="off"> <span id="probRes" class="c-n"></span></p>
+      <p style="margin:4px 0 0;color:var(--suave);font-size:.9rem">En modo <b>Automática</b>, los números se muestran en notación científica solo si |valor| &lt; 10⁻³ o ≥ 10⁶; el resto, en decimal.</p>
+    </details>
+
+    <div class="tablewrap" id="tablaDatos"></div>
+    <div class="tip" id="guia"></div>
+    <div class="msg" id="msgDatos"></div>
+    <div class="acciones">
+      <button class="pri" id="btnPasarY">Terminé x → pasar a la columna y ⏎</button>
+      <button class="pri" id="btnContinuar">Continuar → ver el diagnóstico</button>
+      <button class="sec" id="btnDeshacer">↶ Deshacer último valor</button>
+      <button class="sec" id="btnLimpiar">🧹 Limpiar tabla</button>
+      <button class="sec" id="btnEditar" hidden>✎ Editar datos (reinicia los pasos)</button>
+    </div>
+  </section>
+
+  <!-- ===================== 2. DIAGNÓSTICO ===================== -->
+  <section class="card" id="secDiag" hidden>
+    <h2><span class="num">2</span> Diagnóstico: ¿qué modelo describe mejor los datos?</h2>
+    <p class="lead">El modelo adecuado es el que se ve como una <b>recta</b> en su gráfico y tiene |<i>r</i>| más cercano a 1.
+      Úsalo como guía: lo que manda es la física del fenómeno.</p>
+    <div class="dgrid" id="diagCards"></div>
+    <div class="tip" id="diagNota"></div>
+  </section>
+
+  <!-- ===================== 3. ECUACIONES ===================== -->
+  <section class="card" id="secEc" hidden>
+    <h2 id="tEc"></h2>
+    <div id="ecIntro"></div>
+    <div class="ecs" id="ecs"></div>
+    <div class="acciones"><button class="pri" id="btnTablas">Construir las tablas →</button></div>
+  </section>
+
+  <!-- ===================== 4. TABLAS ===================== -->
+  <section class="card" id="secTablas" hidden>
+    <h2><span class="num">4</span> Construcción de las tablas</h2>
+    <p class="lead" id="leadTablas"></p>
+    <div class="tablewrap" id="tablaCalc"></div>
+    <div class="tip" id="colInfo">Presiona el botón para agregar la primera columna.</div>
+    <div class="leyenda" id="leyenda"></div>
+    <div class="acciones">
+      <button class="pri" id="btnCol">➕ Agregar columna</button>
+      <button class="pri" id="btnReemp" hidden>Reemplazar valores en las ecuaciones →</button>
+    </div>
+  </section>
+
+  <!-- ===================== 5. REEMPLAZO ===================== -->
+  <section class="card" id="secReemp" hidden>
+    <h2><span class="num">5</span> Reemplazo de valores (sin redondear)</h2>
+    <p class="lead" id="leadReemp"></p>
+    <div id="reemp"></div>
+    <div class="acciones">
+      <button class="pri" id="btnPaso">▶ Siguiente cálculo</button>
+      <button class="sec" id="btnTodo">⏭ Mostrar todo</button>
+      <button class="pri" id="btnRes" hidden>Ver resultados con su redondeo →</button>
+    </div>
+  </section>
+
+  <!-- ===================== 6. RESULTADOS ===================== -->
+  <section class="card" id="secRes" hidden>
+    <h2><span class="num">6</span> Resultados finales</h2>
+    <div id="resultados"></div>
+    <div class="acciones"><button class="sec" id="btnNuevo">↺ Nuevo ejercicio</button></div>
+  </section>
+
+  <p class="pie">Cálculos en precisión doble (≈15–16 cifras). Error absoluto con 1 cifra significativa y redondeo bancario (al par más cercano).</p>
+</div>
+
+<script>
+/* ============================================================
+   BLOQUE MATEMÁTICO (funciones puras, sin DOM) — se puede probar aparte.
+   ============================================================ */
+// <MATH>
+
+/* Redondeo "bancario" (half-even) de x a k decimales, hecho con enteros BigInt.
+   Se parte de los 15 dígitos significativos de x, así 0.125 → 0.12 (empate → par)
+   y los errores de representación binaria no producen falsos empates. */
+function redondeoPar(x, k) {
+  const abs = Math.abs(x);
+  if (abs === 0) return { neg: false, q: 0n };
+  const [m, ex] = abs.toExponential(14).split('e');   // d.dddddddddddddd e±N
+  const exp = parseInt(ex, 10);
+  const N = BigInt(m.replace('.', ''));                // 15 dígitos como entero
+  const s = exp - 14 + k;                              // potencia de 10 que falta aplicar
+  let q;
+  if (s >= 0) {
+    q = N * 10n ** BigInt(s);
+  } else if (-s > 40) {
+    q = 0n;
+  } else {
+    const Dv = 10n ** BigInt(-s);
+    q = N / Dv;
+    const dos = (N % Dv) * 2n;
+    if (dos > Dv || (dos === Dv && (q % 2n === 1n))) q += 1n;   // sube; en empate exacto, al par
+  }
+  return { neg: x < 0 && q !== 0n, q };
+}
+
+/* Convierte el entero redondeado q (con k decimales) a texto: q=220, k=2 → "2.20" */
+function qATexto(q, k) {
+  if (q === 0n) return k > 0 ? '0.' + '0'.repeat(k) : '0';
+  let s = q.toString();
+  if (k > 0) {
+    s = s.padStart(k + 1, '0');
+    return s.slice(0, s.length - k) + '.' + s.slice(s.length - k);
+  }
+  return s + '0'.repeat(-k);
+}
+
+/* Expande mantisa+exponente a texto decimal plano, quitando ceros finales de la parte decimal */
+function aDecimal(mant, exp) {
+  const neg = mant.startsWith('-'); if (neg) mant = mant.slice(1);
+  const [i, f = ''] = mant.split('.');
+  const dig = i + f, pp = i.length + exp;      // pp = posición del punto dentro de los dígitos
+  let s;
+  if (pp <= 0) s = '0.' + '0'.repeat(-pp) + dig;
+  else if (pp >= dig.length) s = dig + '0'.repeat(pp - dig.length);
+  else s = dig.slice(0, pp) + '.' + dig.slice(pp);
+  if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return (neg ? '-' : '') + s;
+}
+
+/* Multiplica x por 10^n sin errores de coma flotante (manipulando el exponente como texto) */
+function desplazar(x, n) {
+  if (x === 0) return 0;
+  const [m, e] = x.toExponential().split('e');
+  return Number(m + 'e' + (parseInt(e, 10) + n));
+}
+function exp10(x) { return parseInt(Math.abs(x).toExponential().split('e')[1], 10); }
+
+/* ¿Se muestra en notación científica? (modo: auto | cientifica | decimal) */
+function decidirSci(v, modo) {
+  const a = Math.abs(v);
+  return modo === 'cientifica' || (modo === 'auto' && a !== 0 && (a < 1e-3 || a >= 1e6));
+}
+
+/* Parte un número en {mant, exp} para mostrarlo. o = {sig, full, modo}.
+   full=true → todos los dígitos (sin redondear); si no, 'sig' cifras significativas. */
+function partes(x, o) {
+  if (!isFinite(x)) return { mant: String(x), exp: null };
+  if (x === 0) return { mant: '0', exp: null };
+  const e = o.full ? x.toExponential() : x.toExponential((o.sig || 6) - 1);
+  let [m, ex] = e.split('e');
+  const exp = parseInt(ex, 10);
+  if (m.includes('.')) m = m.replace(/0+$/, '').replace(/\.$/, '');
+  if (decidirSci(x, o.modo)) return { mant: m, exp };
+  return { mant: aDecimal(m, exp), exp: null };
+}
+
+/* Lee lo que escribe el usuario: acepta coma o punto, 1e-3, 1E-3, 1,5×10^-3, 1.5x10^-3 */
+function parseNumero(txt) {
+  if (txt == null) return null;
+  let s = String(txt).trim().replace(/\s+/g, '').replace(/−/g, '-');
+  if (!s) return null;
+  s = s.replace(/[×x*·]10\^?\(?([+-]?\d+)\)?/i, 'e$1');
+  s = s.replace(',', '.');
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+  const v = Number(s);
+  return Number.isFinite(v) ? v : null;
+}
+
+/* Todo el método: sumatorias, A, B, r, residuos, Σd², s_y, ΔA, ΔB */
+function calcular(datos) {
+  const n = datos.length;
+  let sx = 0, sy = 0, sxy = 0, sx2 = 0, sy2 = 0;
+  for (const p of datos) { sx += p.x; sy += p.y; sxy += p.x * p.y; sx2 += p.x * p.x; sy2 += p.y * p.y; }
+  const D = n * sx2 - sx * sx;
+  const B = (n * sxy - sx * sy) / D;
+  const A = (sy * sx2 - sx * sxy) / D;
+  const r = (n * sxy - sx * sy) / Math.sqrt(D * (n * sy2 - sy * sy));
+  const res = datos.map(p => { const yaj = A + B * p.x, d = p.y - yaj; return { yaj, d, d2: d * d }; });
+  const ssr = res.reduce((s, q) => s + q.d2, 0);
+  const s = Math.sqrt(ssr / (n - 2));              // desviación estándar de los residuos
+  const dA = s * Math.sqrt(sx2 / D);
+  const dB = s * Math.sqrt(n / D);
+  return { n, sx, sy, sxy, sx2, sy2, D, A, B, r, res, ssr, s, dA, dB };
+}
+
+/* Transformaciones de cada modelo: lin (x, y), pot (log x, log y), exp (x, ln y) */
+const TRANSF = {
+  lin: p => ({ x: p.x, y: p.y }),
+  pot: p => ({ x: Math.log10(p.x), y: Math.log10(p.y) }),
+  exp: p => ({ x: p.x, y: Math.log(p.y) })
+};
+
+/* Ajuste del modelo elegido. Se ajusta la recta Y = A + B·X con las variables transformadas y se regresa al modelo:
+   pot: a = 10^A, b = B, Δa = a·ln10·ΔA   ·   exp: a = e^A, b = B, Δa = a·ΔA   ·   lin: solo A y B. */
+function calcularModelo(datos, modelo) {
+  const lin = datos.map(TRANSF[modelo]);
+  const c = calcular(lin);
+  c.lin = lin; c.modelo = modelo;
+  if (modelo === 'pot') { c.a = Math.pow(10, c.A); c.da = c.a * Math.LN10 * c.dA; }
+  if (modelo === 'exp') { c.a = Math.exp(c.A); c.da = c.a * c.dA; }
+  return c;
+}
+
+/* Diagnóstico: ¿se puede aplicar cada modelo? ¿qué |r| tiene su linealización? ¿hay un ganador claro? */
+function diagnostico(datos) {
+  const xPos = datos.every(p => p.x > 0), yPos = datos.every(p => p.y > 0);
+  const motivo = {
+    lin: '',
+    pot: (xPos && yPos) ? '' : 'el logaritmo no existe: ' + [!xPos && 'hay x ≤ 0', !yPos && 'hay y ≤ 0'].filter(Boolean).join(' y '),
+    exp: yPos ? '' : 'ln no existe: hay y ≤ 0'
+  };
+  const out = {};
+  for (const k of ['lin', 'pot', 'exp']) {
+    out[k] = { ok: motivo[k] === '', motivo: motivo[k] };
+    if (!out[k].ok) continue;
+    const lin = datos.map(TRANSF[k]), c = calcular(lin);
+    if (!isFinite(c.r) || !isFinite(c.D) || Math.abs(c.D) <= 1e-12 * c.n * c.sx2) { out[k].ok = false; out[k].motivo = 'datos sin variación (no se puede ajustar una recta)'; continue; }
+    Object.assign(out[k], { lin, c, r: c.r });
+  }
+  const lista = ['lin', 'pot', 'exp'].filter(k => out[k].ok).sort((a, b) => Math.abs(out[b].r) - Math.abs(out[a].r));
+  out.mejor = lista[0] || null;
+  out.margen = lista.length > 1 ? Math.abs(out[lista[0]].r) - Math.abs(out[lista[1]].r) : Infinity;   // ventaja del mejor sobre el segundo
+  out.segundo = lista[1] || null;
+  out.concluyente = out.margen >= 0.002;
+  return out;
+}
+
+/* Valor ± error con la regla del curso:
+   error absoluto con 1 cifra significativa (redondeo bancario) y el valor en el mismo decimal. */
+function redondearConError(v, err, modo) {
+  let sci = decidirSci(v, modo);
+  /* Regla del curso: el error absoluto lleva 1 cifra significativa; si es ≥ 10 se pasa a notación científica y, cuando hay
+     notación científica, el exponente es siempre MÚLTIPLO DE 3: el menor que deja el error en la mantisa por debajo de 10
+     (40 → 0,04×10³; 3×10⁻⁵ → 0,03×10⁻³, es decir (0,25 ± 0,03)×10⁻³ y no (250 ± 30)×10⁻⁶). */
+  const errOk = err > 0 && isFinite(err);
+  let m = null;                                                   // exponente del error ya redondeado a 1 cifra
+  if (errOk) { const m0 = exp10(err), q0 = redondeoPar(err, -m0).q; m = q0 >= 10n ? m0 + 1 : m0; }
+  if (modo !== 'decimal' && errOk && m >= 1) sci = true;           // error ≥ 10 → científica
+  const n = (sci && v !== 0) ? 3 * Math.ceil((errOk ? m : exp10(v)) / 3) : 0;
+  const vs = n ? desplazar(v, -n) : v, es = n ? desplazar(err, -n) : err;
+  if (!(es > 0) || !isFinite(es) || !isFinite(vs)) {          // ajuste perfecto: error nulo
+    const p = partes(vs, { sig: 10, modo: 'decimal' });
+    return { perfecto: true, vs, es, k: null, n: sci ? n : null, val: { mant: p.mant, exp: sci ? n : null }, err: { mant: '0', exp: sci ? n : null } };
+  }
+  let k = -exp10(es);                                        // posición decimal de la 1.ª cifra significativa
+  let q = redondeoPar(es, k).q;
+  if (q >= 10n) { q = q / 10n; k -= 1; }                     // acarreo: 0.096 → 0.1
+  const rv = redondeoPar(vs, k);
+  return {
+    perfecto: false, vs, es, k, n: sci ? n : null,
+    val: { mant: (rv.neg ? '-' : '') + qATexto(rv.q, k), exp: sci ? n : null },
+    err: { mant: qATexto(q, k), exp: sci ? n : null }
+  };
+}
+
+/* Marcas "bonitas" para los ejes (1, 2, 5 × 10^n) */
+function nice(x, round) {
+  const e = Math.floor(Math.log10(x)), f = x / Math.pow(10, e);
+  const nf = round ? (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) : (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10);
+  return nf * Math.pow(10, e);
+}
+function marcasBonitas(min, max, cuantas) {
+  if (min === max) { const d = Math.abs(min) || 1; min -= d * 0.5; max += d * 0.5; }
+  const paso = nice((max - min) / (cuantas - 1), true);          // paso 1, 2 o 5 × 10^n
+  const ini = Math.floor(min / paso) * paso, fin = Math.ceil(max / paso) * paso;
+  const cnt = Math.round((fin - ini) / paso), marcas = [];
+  for (let i = 0; i <= cnt; i++) { const v = ini + i * paso; marcas.push(Math.abs(v) < paso * 1e-9 ? 0 : v); }
+  return { ini, fin, paso, marcas };
+}
+// </MATH>
+
+/* ============================================================
+   ESTADO GLOBAL DE LA APLICACIÓN
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const SIG_DATO = 8, SIG_CALC = 7;          // cifras mostradas en tablas (el cálculo usa precisión completa)
+const totalPasos = () => (estado.modelo === 'lin' ? 8 : 10);   // lin: D,A,B,r,residuos,s,ΔA,ΔB · pot/exp: + a, Δa
+const estado = {
+  sub: 0,                                  // sub-paso del paso 5 (0..4)
+  datos: [], colX: [], colY: [], colXs: [], colYs: [], fase: 'x', etapa: 0, cols: 0, paso: 0, calc: null, vals: null,
+  notacion: 'auto', sep: ',', raf: 0, raf2: 0, u: 0, escLog: false, modelo: null, diag: null
+};
+const graficos = {};                       // opciones vigentes de cada canvas (para redibujar y hover)
+
+/* ============================================================
+   FORMATO DE NÚMEROS (HTML y texto plano) según las opciones elegidas
+   ============================================================ */
+const SUP = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻' };
+const supTxt = n => String(n).split('').map(c => SUP[c] || c).join('');
+function aHTML(p) {
+  const m = p.mant.replace('-', '−').replace('.', estado.sep);
+  return (p.exp !== null && p.exp !== undefined) ? `${m}×10<sup>${String(p.exp).replace('-', '−')}</sup>` : m;
+}
+function aTexto(p) {
+  const m = p.mant.replace('-', '−').replace('.', estado.sep);
+  return (p.exp !== null && p.exp !== undefined) ? `${m}×10${supTxt(p.exp)}` : m;
+}
+const fH = (x, sig = SIG_CALC) => aHTML(partes(x, { sig, modo: estado.notacion }));   // tablas
+const fF = x => aHTML(partes(x, { full: true, modo: estado.notacion }));              // sin redondear
+const fT = (x, sig = 4) => aTexto(partes(x, { sig, modo: estado.notacion }));         // texto (canvas)
+
+/* ayudantes de fórmulas */
+const frac = (nu, de) => `<span class="frac"><span class="nu">${nu}</span><span class="de">${de}</span></span>`;
+const sqrt = inner => `<span class="sqrt"><span class="rd">√</span><span class="rc">${inner}</span></span>`;
+const SYM = { n:'n', sx:'Σx', sy:'ΣY', sxy:'ΣxY', sx2:'Σx²', sy2:'ΣY²', D:'D', A:'A', B:'B', r:'r', ssr:'Σd²', s:'s<sub>Y</sub>', dA:'ΔA', dB:'ΔB', a:'a', da:'Δa' };
+/* símbolos de las sumatorias según el modelo (X = log x, Y = ln y o log y) */
+const SYMS = {
+  lin: { sx: 'Σx', sy: 'Σy', sxy: 'Σxy', sx2: 'Σx²', sy2: 'Σy²', s: 's<sub>y</sub>' },
+  exp: { sx: 'Σx', sy: 'ΣY', sxy: 'ΣxY', sx2: 'Σx²', sy2: 'ΣY²', s: 's<sub>Y</sub>' },
+  pot: { sx: 'ΣX', sy: 'ΣY', sxy: 'ΣXY', sx2: 'ΣX²', sy2: 'ΣY²', s: 's<sub>Y</sub>' }
+};
+const aplicarSimbolos = k => Object.assign(SYM, SYMS[k]);
+const CLS = { n:'c-n', sx:'c-sx', sy:'c-sy', sxy:'c-sxy', sx2:'c-sx2', sy2:'c-sy2', D:'c-D', A:'c-A', B:'c-B', r:'c-r', ssr:'c-ssr', s:'c-s', dA:'c-dA', dB:'c-dB', a:'c-a', da:'c-da' };
+const V = (k, html) => `<span class="${CLS[k]}">${html}</span>`;
+const SYMB = k => V(k, SYM[k]);                                                       // símbolo coloreado
+const NUMB = k => { const v = estado.vals[k]; const s = fF(v); return V(k, v < 0 ? `(${s})` : s); };  // número coloreado
+
+/* Las ecuaciones: cada una recibe "t" (símbolo o número) y devuelve el lado derecho */
+const EQ = {
+  D:  t => `${t('n')}·${t('sx2')} − (${t('sx')})²`,
+  A:  t => frac(`${t('sx2')}·${t('sy')} − ${t('sx')}·${t('sxy')}`, t('D')),
+  B:  t => frac(`${t('n')}·${t('sxy')} − ${t('sx')}·${t('sy')}`, t('D')),
+  r:  t => frac(`${t('n')}·${t('sxy')} − ${t('sx')}·${t('sy')}`, sqrt(`${t('D')}·[${t('n')}·${t('sy2')} − (${t('sy')})²]`)),
+  s:  t => sqrt(frac(t('ssr'), `${t('n')} − 2`)),
+  dA: t => `${t('s')}·${sqrt(frac(t('sx2'), t('D')))}`,
+  dB: t => `${t('s')}·${sqrt(frac(t('n'), t('D')))}`,
+  a:  t => estado.modelo === 'pot' ? `10<sup>${t('A')}</sup>` : `e<sup>${t('A')}</sup>`,
+  da: t => estado.modelo === 'pot' ? `${t('a')}·ln 10·${t('dA')}` : `${t('a')}·${t('dA')}`
+};
+
+/* ============================================================
+   MENSAJES, INDICADOR DE PASOS, VISIBILIDAD
+   ============================================================ */
+function msg(txt, error) { const m = $('msgDatos'); m.textContent = txt || ''; m.className = 'msg' + (error ? ' err' : ''); }
+
+const SECS = ['secDatos', 'secDiag', 'secEc', 'secTablas', 'secReemp', 'secRes'];
+function renderPasos() {
+  const nombres = ['Datos', 'Diagnóstico', 'Ecuaciones', 'Tablas', 'Reemplazo', 'Resultados'];
+  $('pasos').innerHTML = nombres.map((t, i) =>
+    `<li class="${i < estado.etapa ? 'hecho' : i === estado.etapa ? 'activo' : ''}">${i + 1}. ${t}</li>`).join('');
+}
+
+/* Subtítulo según el modelo elegido */
+function renderCabecera() {
+  const F = (y, lin) => `Modelo: <span class="formula">${y}</span> — linealizado con ${lin}`;
+  const html = {
+    lin: `Modelo: <span class="formula"><i>y</i> = <i class="c-A">A</i> + <i class="c-B">B</i>·<i>x</i></span> — con coeficiente de correlación <i>r</i> y errores de <i>A</i> y <i>B</i>.`,
+    pot: `Modelo: <span class="formula"><i>y</i> = <i class="c-a">a</i>·<i>x</i><sup><i class="c-B">b</i></sup></span> — linealizado con logaritmos decimales: <span class="formula">log <i>y</i> = <i class="c-A">A</i> + <i class="c-B">B</i>·log <i>x</i></span>, con <i>r</i> y errores de <i>a</i> y <i>b</i>.`,
+    exp: `Modelo: <span class="formula"><i>y</i> = <i class="c-a">a</i>·e<sup><i class="c-B">b</i>·<i>x</i></sup></span> — linealizado con logaritmos naturales: <span class="formula">ln <i>y</i> = <i class="c-A">A</i> + <i class="c-B">B</i>·<i>x</i></span>, con <i>r</i> y errores de <i>a</i> y <i>b</i>.`
+  }[estado.modelo];
+  $('sub').innerHTML = html || 'Elige entre un ajuste <b>lineal</b>, <b>potencial</b> o <b>exponencial</b>; el programa te ayuda con un diagnóstico de los datos.';
+}
+
+function actualizarUI() {
+  const e = estado.etapa, M = estado.modelo, nTab = M ? defTabla().cols.length + 1 : 99;
+  SECS.forEach((id, i) => { $(id).hidden = e < i; });
+  $('btnContinuar').hidden = e !== 0; $('btnLimpiar').hidden = e !== 0;
+  $('btnEditar').hidden = e === 0; $('btnCambiar').hidden = e < 2;
+  $('btnPasarY').hidden = !(e === 0 && estado.fase === 'x'); $('btnDeshacer').hidden = e !== 0;
+  $('btnTablas').hidden = e !== 2;
+  $('btnCol').hidden = !(e === 3 && estado.cols < nTab);
+  $('btnReemp').hidden = !(e === 3 && estado.cols === nTab);
+  $('btnPaso').hidden = !(e === 4 && estado.paso < totalPasos());
+  $('btnTodo').hidden = !(e === 4 && estado.paso < totalPasos());
+  $('btnRes').hidden = !(e === 4 && estado.paso === totalPasos());
+  $('btnPaso').textContent = (estado.paso === 5 && estado.sub < 4)
+    ? ['➕ Agregar columna recta', '➕ Agregar columna desviación', '➕ Agregar columna d²', 'Σ Calcular Σd²'][estado.sub] : '▶ Siguiente cálculo';
+  $('btnNuevo').hidden = e !== 5;
+  renderCabecera(); renderPasos();
+}
+
+/* Cambia de etapa (0 datos · 1 diagnóstico · 2 ecuaciones · 3 tablas · 4 reemplazo · 5 resultados).
+   Al volver al diagnóstico se borra lo derivado del modelo; al volver a los datos, también el diagnóstico. */
+function irEtapa(n, scroll = true) {
+  estado.etapa = n;
+  if (n <= 1) {
+    estado.u = 0; estado.escLog = false; cancelAnimationFrame(estado.raf); cancelAnimationFrame(estado.raf2);
+    estado.cols = 0; estado.paso = 0; estado.sub = 0; estado.calc = null; estado.vals = null; estado.modelo = null;
+  }
+  if (n <= 0) estado.diag = null;
+  actualizarUI();
+  renderDatos();                    // editable en la etapa 0; de solo lectura (con los ceros tal como se escribieron) después
+  if (n === 1) renderDiagnostico();
+  if (n === 2) renderEcuaciones();
+  if (n === 3) { estado.cols = 0; renderTablaCalc(); actualizarUI(); }
+  if (n === 4) { estado.paso = 0; renderReemp(false); actualizarUI(); siguientePaso(); }
+  if (n === 5) renderResultados(true);
+  if (scroll && n > 0) setTimeout(() => $(SECS[n]).scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+}
+
+/* ============================================================
+   ETAPA 2 — DIAGNÓSTICO: tres gráficos (lineal, potencial, exponencial), cada uno con su r
+   ============================================================ */
+const INFO_MODELO = {
+  lin: { nombre: 'Lineal', ec: '<i>y</i> = <i>A</i> + <i>B</i>·<i>x</i>', vista: 'y contra x', lx: 'x', ly: 'y' },
+  pot: { nombre: 'Potencial', ec: '<i>y</i> = <i>a</i>·<i>x</i><sup><i>b</i></sup>', vista: 'log y contra log x', lx: 'log x', ly: 'log y' },
+  exp: { nombre: 'Exponencial', ec: '<i>y</i> = <i>a</i>·e<sup><i>b</i>·<i>x</i></sup>', vista: 'ln y contra x', lx: 'x', ly: 'ln y' }
+};
+const rTexto = r => { const q = redondeoPar(r, 5); return aHTML({ mant: (q.neg ? '-' : '') + qATexto(q.q, 5), exp: null }); };
+
+function renderDiagnostico() {
+  const d = estado.diag; if (!d) return;
+  let h = '';
+  for (const k of ['lin', 'pot', 'exp']) {
+    const q = d[k], I = INFO_MODELO[k];
+    h += `<div class="dg ${q.ok ? '' : 'off'} ${d.mejor === k ? 'top' : ''}">
+      <div class="dg-t"><b>${I.nombre}</b>${d.mejor === k ? '<span class="insignia">mejor ajuste</span>' : ''}</div>
+      <div class="dg-e">${I.ec} · se grafica ${I.vista}</div>
+      ${q.ok ? `<canvas id="cvD_${k}"></canvas><div class="dg-r">r = <b>${rTexto(q.r)}</b> <small style="color:var(--suave)">r² = ${rTexto(q.r * q.r)}</small></div>`
+             : `<div class="dg-no">No aplicable: ${q.motivo}.</div>`}
+      <button class="pri" data-modelo="${k}" ${q.ok ? '' : 'disabled'}>Elegir ${I.nombre.toLowerCase()} →</button></div>`;
+  }
+  $('diagCards').innerHTML = h;
+  for (const k of ['lin', 'pot', 'exp']) if (d[k].ok)
+    registrar('cvD_' + k, { datos: d[k].lin, recta: { A: d[k].c.A, B: d[k].c.B }, cuadrados: false, lx: INFO_MODELO[k].lx, ly: INFO_MODELO[k].ly });
+  // veredicto
+  let nota;
+  if (!d.mejor) nota = 'Ningún modelo se puede ajustar con estos datos. Revisa la tabla.';
+  else if (d.concluyente) nota = `El mayor |<i>r</i>| lo tiene el modelo <b>${INFO_MODELO[d.mejor].nombre.toLowerCase()}</b> (<i>r</i> = ${rTexto(d[d.mejor].r)}). Confirma que su gráfico se vea como una recta y que tenga sentido físico.`;
+  else nota = `<b>No concluyente:</b> los modelos <b>${INFO_MODELO[d.mejor].nombre.toLowerCase()}</b> y <b>${INFO_MODELO[d.segundo].nombre.toLowerCase()}</b> tienen |<i>r</i>| casi iguales (diferencia ${rTexto(d.margen)}). Decide con la física del fenómeno, o toma más datos o un rango mayor.`;
+  $('diagNota').innerHTML = nota + ' <span style="color:var(--suave)">Recuerda: un |r| alto no basta, el modelo equivocado también puede dar valores cercanos a 1; mira que los puntos no se curven alrededor de la recta.</span>';
+}
+
+/* Elegir el modelo: se calcula todo con sus variables transformadas y se pasa a las ecuaciones */
+function elegirModelo(k) {
+  const q = estado.diag && estado.diag[k]; if (!q || !q.ok) return;
+  const c = calcularModelo(estado.datos, k);
+  estado.modelo = k; aplicarSimbolos(k);
+  estado.calc = c; estado.vals = { n: c.n, sx: c.sx, sy: c.sy, sxy: c.sxy, sx2: c.sx2, sy2: c.sy2, D: c.D, A: c.A, B: c.B, r: c.r, ssr: c.ssr, s: c.s, dA: c.dA, dB: c.dB, a: c.a, da: c.da };
+  irEtapa(2);
+}
+
+/* ============================================================
+   ETAPA 1 — INGRESO POR COLUMNAS (Enter baja a la fila siguiente)
+   Primero se llena toda la columna x; después, la columna y.
+   Los valores viven en estado.colX / estado.colY y la fase es 'x' → 'y' → 'listo'.
+   ============================================================ */
+const norm = t => String(t).trim().replace(/\s+/g, '');                                 // texto tal como lo escribió el usuario (ceros finales incluidos)
+const strCelda = s => s.replace(/[.,]/, estado.sep);                                    // solo adapta el separador decimal elegido
+const strHTML = s => strCelda(s).replace(/^-/, '−');                                    // igual, con signo menos tipográfico (tablas)
+/* Guarda en una celda registrada el valor y el texto editado (solo si cambió) */
+function guardarCelda(col, i, v, txt) {
+  const arr = col === 'x' ? estado.colX : estado.colY, ars = col === 'x' ? estado.colXs : estado.colYs;
+  if (norm(txt) !== norm(strCelda(ars[i]))) { arr[i] = v; ars[i] = norm(txt); }
+}
+const selCelda = (col, i) => document.querySelector(`input[data-col="${col}"][data-i="${i}"]`);
+function enfocar(col, i) { const el = selCelda(col, i); if (el) { el.focus(); el.select(); } }
+function enfocarPend() { const p = $('inPend'); if (p) p.focus(); }
+
+function renderDatos(op = {}) {
+  const edit = estado.etapa === 0;
+  if (!edit) {    // después de la etapa 1 la tabla queda de solo lectura
+    let h = '<table class="tabla"><thead><tr><th>n</th><th class="c-y0">x</th><th class="c-y0">y</th></tr></thead><tbody>';
+    estado.datos.forEach((p, i) => { h += `<tr><td>${i + 1}</td><td class="c-y0">${strHTML(p.xs)}</td><td class="c-y0">${strHTML(p.ys)}</td></tr>`; });
+    $('tablaDatos').innerHTML = h + '</tbody></table>'; $('guia').hidden = true; return;
+  }
+  // texto que se estaba escribiendo en la celda pendiente (solo se conserva si NO se acaba de registrar un valor)
+  const pv = (op.conservar !== false && $('inPend')) ? $('inPend').value : '';
+  const X = estado.colX, Y = estado.colY, f = estado.fase;
+  const filas = f === 'x' ? X.length + 1 : X.length;
+  const celda = (col, i, v) => `<input class="celda" data-col="${col}" data-i="${i}" value="${v}" autocomplete="off">`;
+  const pend = (col, i) => `<input class="celda pend" id="inPend" data-col="${col}" data-i="${i}" placeholder="${col}  ⏎" autocomplete="off">`;
+  let h = `<table class="tabla"><thead><tr><th>n</th><th class="c-y0 ${f === 'x' ? 'activa' : ''}">x</th><th class="c-y0 ${f === 'y' ? 'activa' : ''}">y</th></tr></thead><tbody>`;
+  for (let i = 0; i < filas; i++) {
+    const cx = i < X.length ? celda('x', i, strCelda(estado.colXs[i])) : pend('x', i);
+    const cy = i < Y.length ? celda('y', i, strCelda(estado.colYs[i])) : (f !== 'x' && i === Y.length) ? pend('y', i) : '<span class="vacio">·</span>';
+    h += `<tr><td>${i + 1}</td><td>${cx}</td><td>${cy}</td></tr>`;
+  }
+  $('tablaDatos').innerHTML = h + '</tbody></table>';
+  if ($('inPend')) $('inPend').value = pv;
+  // guía contextual según la fase
+  const g = $('guia'); g.hidden = false;
+  g.innerHTML = f === 'x'
+    ? `Columna <b class="c-y0">x</b> · valores registrados: <b>${X.length}</b>. Escribe el siguiente y pulsa <b>Enter</b> para bajar.${X.length >= 3 ? ' Para terminar la columna: <b>Enter</b> sobre una celda vacía.' : ''}`
+    : f === 'y'
+      ? `Columna <b class="c-y0">y</b> · llevas <b>${Y.length}</b> de <b>${X.length}</b>. Escribe el valor de y de la fila ${Y.length + 1} y pulsa <b>Enter</b>.`
+      : `Tabla completa: <b>${X.length}</b> puntos. Puedes corregir cualquier celda; luego pulsa «Continuar».`;
+  actualizarUI();
+}
+
+function marcarMal(inp, texto) {
+  inp.classList.add('mal'); inp.focus(); inp.select(); msg(texto, true);
+  setTimeout(() => inp.classList.remove('mal'), 400);
+}
+const AYUDA_NUM = 'Valor no válido. Ejemplos: 12,5   0.003   1,5e-3   2.5x10^4';
+
+function pasarAY() {
+  if (estado.colX.length < 3) return msg('Registra al menos 3 valores de x antes de pasar a la columna y.', true);
+  estado.fase = 'y'; msg(`Columna x cerrada (${estado.colX.length} valores). Ahora escribe los valores de y.`);
+  renderDatos({ conservar: false }); enfocarPend();
+}
+
+/* Enter dentro de una celda: registra (si es la pendiente) o valida y baja (si ya estaba registrada) */
+function enterCelda(inp) {
+  const col = inp.dataset.col, i = Number(inp.dataset.i), txt = inp.value.trim();
+  if (inp.classList.contains('pend')) {
+    if (txt === '') {                                       // Enter sobre celda vacía
+      if (col === 'x') return pasarAY();
+      return msg('Escribe el valor de y de esta fila.', true);
+    }
+    const v = parseNumero(txt);
+    if (v === null) return marcarMal(inp, AYUDA_NUM);
+    msg('');
+    if (col === 'x') { estado.colX.push(v); estado.colXs.push(norm(txt)); renderDatos({ conservar: false }); enfocar('x', estado.colX.length); }
+    else {
+      estado.colY.push(v); estado.colYs.push(norm(txt));
+      if (estado.colY.length === estado.colX.length) {      // se llenó la última fila de y
+        estado.fase = 'listo'; renderDatos({ conservar: false });
+        msg('Tabla completa. Revisa los datos y pulsa «Continuar».'); $('btnContinuar').focus();
+      } else { renderDatos({ conservar: false }); enfocar('y', estado.colY.length); }
+    }
+    return;
+  }
+  // celda ya registrada: validar el posible cambio y bajar a la fila siguiente
+  const v = parseNumero(txt);
+  if (v === null) return marcarMal(inp, AYUDA_NUM);
+  guardarCelda(col, i, v, txt);                                // solo cambia si se editó (conserva el texto original)
+  msg('');
+  const sig = selCelda(col, i + 1);
+  if (sig) { sig.focus(); sig.select(); } else if ($('inPend')) enfocarPend(); else $('btnContinuar').focus();
+}
+
+/* Si la última y está escrita pero sin Enter, se registra al pulsar «Continuar» */
+function confirmarUltimaY() {
+  const p = $('inPend');
+  if (p && p.dataset.col === 'y' && p.value.trim() && estado.colY.length === estado.colX.length - 1) {
+    const v = parseNumero(p.value); if (v === null) return;
+    estado.colY.push(v); estado.colYs.push(norm(p.value)); estado.fase = 'listo'; renderDatos({ conservar: false });
+  }
+}
+
+function deshacer() {
+  if (estado.fase === 'listo') { estado.colY.pop(); estado.colYs.pop(); estado.fase = 'y'; }
+  else if (estado.fase === 'y') { if (estado.colY.length) { estado.colY.pop(); estado.colYs.pop(); } else estado.fase = 'x'; }
+  else { estado.colX.pop(); estado.colXs.pop(); }
+  msg(''); renderDatos({ conservar: false }); enfocarPend();
+}
+
+function reiniciarDatos() { estado.colX = []; estado.colY = []; estado.colXs = []; estado.colYs = []; estado.fase = 'x'; estado.datos = []; msg(''); }
+
+/* Suma de cuadrados de los residuos para cualquier recta (la usa la animación final) */
+function ssrManual(A, B) { return estado.calc.lin.reduce((s, p) => { const d = p.y - A - B * p.x; return s + d * d; }, 0); }
+
+/* ============================================================
+   ETAPA 3 — TARJETAS DE ECUACIONES (símbolos con color)
+   ============================================================ */
+function renderEcuaciones() {
+  const m = estado.modelo, vx = m === 'pot' ? 'X' : 'x', vy = m === 'lin' ? 'y' : 'Y';
+  const eq = (lhs, rhs) => `<div class="formula">${lhs} = ${rhs}</div>`;
+  $('tEc').innerHTML = `<span class="num">3</span> ${m === 'lin' ? 'Las ecuaciones del método de mínimos cuadrados' : 'Linealización y ecuaciones del método'}`;
+
+  // — introducción: en lin la idea del método; en pot/exp la linealización línea por línea (cada línea aparece con retraso)
+  const a = '<i class="c-a">a</i>', b = '<i class="c-B">b</i>', Y = V('sy', '<i>Y</i>'), X = V('sx', '<i>X</i>'), A = V('A', 'A'), B = V('B', 'B');
+  const principio = `<div class="principio">
+      <b>${m === 'lin' ? 'La idea en una frase' : 'Después'}:</b> ${m === 'lin' ? 'entre todas las rectas posibles, se elige la que hace' : `se aplica el ajuste lineal de siempre entre <b class="c-sx">${vx}</b> y <b class="c-sy">${vy === 'Y' ? 'Y' : 'y'}</b>: se elige la recta que hace`}
+      <b>mínima</b> la suma de los cuadrados de los residuos <span class="formula"><b class="c-ssr">Σd²</b></span>, donde cada residuo
+      <span class="formula"><i>d<sub>i</sub></i> = <i>${vy}<sub>i</sub></i> − (<i class="c-A">A</i> + <i class="c-B">B</i>·<i>${vx}<sub>i</sub></i>)</span>
+      es la distancia vertical entre el dato y la recta.</div>`;
+  let intro = '';
+  if (m !== 'lin') {
+    const lin = m === 'pot' ? [
+      ['Modelo potencial', `<i>y</i> = ${a}·<i>x</i><sup>${b}</sup>`],
+      ['Aplicamos log₁₀ a ambos miembros', `log <i>y</i> = log ( ${a}·<i>x</i><sup>${b}</sup> )`],
+      ['El logaritmo de un producto es una suma', `log <i>y</i> = log ${a} + log ( <i>x</i><sup>${b}</sup> )`],
+      ['El exponente baja multiplicando', `log <i>y</i> = log ${a} + ${b}·log <i>x</i>`],
+      ['Cambio de variables… ¡una recta!', `${Y} = ${A} + ${B}·${X}`]
+    ] : [
+      ['Modelo exponencial', `<i>y</i> = ${a}·e<sup>${b}·<i>x</i></sup>`],
+      ['Aplicamos ln a ambos miembros', `ln <i>y</i> = ln ( ${a}·e<sup>${b}·<i>x</i></sup> )`],
+      ['El logaritmo de un producto es una suma', `ln <i>y</i> = ln ${a} + ln ( e<sup>${b}·<i>x</i></sup> )`],
+      ['ln y e son funciones inversas: ln e<sup>u</sup> = u', `ln <i>y</i> = ln ${a} + ${b}·<i>x</i>`],
+      ['Cambio de variable Y = ln y… ¡una recta!', `${Y} = ${A} + ${B}·<i class="c-sx">x</i>`]
+    ];
+    const chips = m === 'pot'
+      ? '<span class="chip c-sx">X = log x</span><span class="chip c-sy">Y = log y</span><span class="chip c-A">A = log a</span><span class="chip c-B">B = b</span>'
+      : '<span class="chip c-sy">Y = ln y</span><span class="chip c-A">A = ln a</span><span class="chip c-B">B = b</span><span class="chip c-sx">x no cambia</span>';
+    intro = `<p class="lead">${m === 'pot' ? 'Una potencia no es una recta… pero con logaritmos decimales' : 'Una exponencial no es una recta… pero con logaritmos naturales'} <b>se convierte en una</b>. Mira cómo, línea por línea:</p>
+      <div class="lin-box">` + lin.map(([t, f], i) =>
+        `<div class="alg ${i === lin.length - 1 ? 'fin' : ''}" style="animation-delay:${(i * 0.65).toFixed(2)}s"><span class="alg-t">${t}</span><div class="formula">${f}</div></div>`).join('')
+      + `<div class="leyenda" style="margin-bottom:0">${chips}</div>
+         <p class="lead" style="margin:6px 0 0">Al final se regresa: <b class="c-a">a</b> = ${m === 'pot' ? '10' : 'e'}<sup><b class="c-A">A</b></sup> y <b class="c-B">b</b> = <b class="c-B">B</b>.</p></div>`;
+  }
+  $('ecIntro').innerHTML = intro + principio;
+
+  const tarjetas = [
+    ['Denominador común', eq(SYMB('D'), EQ.D(SYMB)), 'Aparece en A, B y en los errores. Debe ser ≠ 0 (necesitas valores de x distintos).'],
+    ['Ordenada al origen', eq(SYMB('A'), EQ.A(SYMB)), { lin: 'Valor de y donde la recta corta el eje (x = 0).', pot: 'A = log a: valor de Y cuando X = 0 (es decir, x = 1).', exp: 'A = ln a: valor de Y cuando x = 0.' }[m]],
+    ['Pendiente', eq(SYMB('B'), EQ.B(SYMB)), { lin: 'Cuánto cambia y por cada unidad de x.', pot: 'B = b: el exponente de la potencia.', exp: 'B = b: la tasa exponencial (b < 0 decaimiento, b > 0 crecimiento).' }[m]],
+    ['Coeficiente de correlación', eq(SYMB('r'), EQ.r(SYMB)), { lin: 'Entre −1 y 1. Cerca de ±1 → relación lineal muy fuerte; cerca de 0 → no hay relación lineal.', pot: 'Entre −1 y 1. Cerca de ±1 → log y depende linealmente de log x, es decir, la potencia describe bien los datos.', exp: 'Entre −1 y 1. Cerca de ±1 → ln y depende linealmente de x, es decir, la exponencial describe bien los datos.' }[m]],
+    ['Residuo y suma de cuadrados', `<div class="formula"><i>d<sub>i</sub></i> = <i>${vy}<sub>i</sub></i> − (${V('A', 'A')} + ${V('B', 'B')}·<i>${vx}<sub>i</sub></i>)</div><div class="formula">${SYMB('ssr')} = Σ <i>d<sub>i</sub></i>²</div>`, 'Distancia vertical dato–recta' + (m === 'lin' ? '' : ' (en las variables transformadas)') + '. El método elige A y B que hacen mínima Σd².'],
+    ['Desviación estándar de los residuos', eq(SYMB('s'), EQ.s(SYMB)), 'Qué tan dispersos están los puntos alrededor de la recta. Se divide entre n − 2 porque 2 datos se “gastaron” fijando A y B.'],
+    ['Error de la ordenada al origen', eq(SYMB('dA'), EQ.dA(SYMB)), 'Incertidumbre absoluta de A.'],
+    ['Error de la pendiente', eq(SYMB('dB'), EQ.dB(SYMB)), m === 'lin' ? 'Incertidumbre absoluta de B.' : 'Incertidumbre absoluta de B (y de b, porque b = B).']
+  ];
+  if (m !== 'lin') tarjetas.push(
+    ['Regreso al modelo: parámetro a', eq(SYMB('a'), EQ.a(SYMB)), m === 'pot' ? 'Como A = log a, el logaritmo se deshace con una potencia de 10. El exponente es directo: b = B.' : 'Como A = ln a, el logaritmo se deshace con la exponencial e<sup>A</sup>. El exponente es directo: b = B.'],
+    ['Error de a (propagación)', eq(SYMB('da'), EQ.da(SYMB)) + `<div class="formula">${V('dB', 'Δb')} = ${SYMB('dB')}</div>`, m === 'pot' ? 'Como a = 10<sup>A</sup>, da/dA = a·ln 10; por eso Δa = a·ln 10·ΔA. El error de b es el de B.' : 'Como a = e<sup>A</sup>, da/dA = e<sup>A</sup> = a; por eso Δa = a·ΔA. El error de b es el de B.']);
+  $('ecs').innerHTML = tarjetas.map(([t, f, nota]) => `<div class="ec"><h3>${t}</h3>${f}<p>${nota}</p></div>`).join('');
+}
+
+/* Definición de las columnas de la tabla según el modelo (cada clic agrega una) */
+function defTabla() {
+  const m = estado.modelo;
+  const col = (h, cls, sum, f, desc) => ({ h, cls, sum, f, desc });
+  const comunes = (xn, yn) => [col(`${xn}·${yn}`, 'c-sxy', 'sxy', q => q.x * q.y, `cada ${xn} multiplicada por su ${yn}.`),
+                               col(`${xn}²`, 'c-sx2', 'sx2', q => q.x * q.x, `cada ${xn} elevada al cuadrado.`),
+                               col(`${yn}²`, 'c-sy2', 'sy2', q => q.y * q.y, `cada ${yn} elevada al cuadrado.`)];
+  if (m === 'lin') return { x: { cls: 'c-sx', sum: 'sx' }, y: { cls: 'c-sy', sum: 'sy' }, cols: comunes('x', 'y'),
+    lead: 'Cada clic agrega una columna a la derecha de <b class="c-sy">y</b>. El último clic calcula las sumatorias.' };
+  if (m === 'exp') return { x: { cls: 'c-sx', sum: 'sx' }, y: { cls: 'c-y0', sum: null },
+    cols: [col('Y = ln y', 'c-sy', 'sy', q => q.y, 'logaritmo natural de cada y (nueva variable dependiente). La x se queda igual.'), ...comunes('x', 'Y').slice(0, 1).map(c => col('x·Y', c.cls, c.sum, c.f, c.desc)), col('x²', 'c-sx2', 'sx2', q => q.x * q.x, 'cada x elevada al cuadrado.'), col('Y²', 'c-sy2', 'sy2', q => q.y * q.y, 'cada Y elevada al cuadrado.')],
+    lead: 'Cada clic agrega una columna a la derecha de <b>y</b>: primero el logaritmo natural, luego los productos y cuadrados. El último clic calcula las sumatorias.' };
+  return { x: { cls: 'c-y0', sum: null }, y: { cls: 'c-y0', sum: null },
+    cols: [col('X = log x', 'c-sx', 'sx', q => q.x, 'logaritmo decimal de cada x (nueva variable independiente).'), col('Y = log y', 'c-sy', 'sy', q => q.y, 'logaritmo decimal de cada y (nueva variable dependiente).'), ...comunes('X', 'Y')],
+    lead: 'Cada clic agrega una columna a la derecha de <b>y</b>: primero los logaritmos decimales, luego los productos y cuadrados. El último clic calcula las sumatorias.' };
+}
+
+/* Construye la tabla. k = columnas calculadas ya agregadas (k = nº de columnas + 1 agrega la fila Σ).
+   R = columnas del ajuste (1: recta, 2: desviación d, 3: d²; 4 = además se escribe Σd²). resaltar destella la columna recién agregada (solo en R). */
+function construirTabla(k, R, resaltar) {
+  const T = defTabla(), d = estado.datos, c = estado.calc, nu = resaltar ? 'nuevo' : '', nc = T.cols.length;
+  const vx = estado.modelo === 'pot' ? 'X' : 'x', vy = estado.modelo === 'lin' ? 'y' : 'Y';
+  const nuR = j => (resaltar && Math.min(R, 3) === j && R >= 1 && R <= 3) ? 'nuevo' : '';
+  const cab = [['n', ''], ['x', T.x.cls], ['y', T.y.cls]];
+  T.cols.forEach((cl, j) => { if (k >= j + 1) cab.push([cl.h, cl.cls]); });
+  const compacta = (R || k >= 3) ? ' compacta' : '';
+  let h = `<table class="tabla${compacta}"><thead><tr>` + cab.map(([t, cl], i) => `<th class="${cl} ${!R && i === 2 + k && k >= 1 && k <= nc ? 'nuevo' : ''}">${t}</th>`).join('');
+  if (R >= 1) h += `<th class="${nuR(1)}">recta: ${vy}<sub>aj</sub> = ${V('A', 'A')} + ${V('B', 'B')}·${vx}</th>`;
+  if (R >= 2) h += `<th class="${nuR(2)}">desviación: d = ${vy} − ${vy}<sub>aj</sub></th>`;
+  if (R >= 3) h += `<th class="c-ssr ${nuR(3)}">d²</th>`;
+  h += '</tr></thead><tbody>';
+  d.forEach((p, i) => {
+    const q = c.lin[i], s = c.res[i];
+    h += `<tr><td>${i + 1}</td><td class="${T.x.cls}">${strHTML(p.xs)}</td><td class="${T.y.cls}">${strHTML(p.ys)}</td>`;
+    T.cols.forEach((cl, j) => { if (k >= j + 1) h += `<td class="${cl.cls} ${!R && k === j + 1 ? 'nuevo' : ''}">${fH(cl.f(q))}</td>`; });
+    if (R >= 1) h += `<td class="${nuR(1)}">${fH(s.yaj)}</td>`;
+    if (R >= 2) h += `<td class="${nuR(2)}">${fH(s.d)}</td>`;
+    if (R >= 3) h += `<td class="c-ssr ${nuR(3)}">${fH(s.d2)}</td>`;
+    h += '</tr>';
+  });
+  if (k >= nc + 1) {   // fila de sumatorias (último clic); en el ajuste, también Σd²
+    const sx = T.x.sum ? fH(c[T.x.sum]) : '', sy = T.y.sum ? fH(c[T.y.sum]) : '';
+    h += `<tr class="sumas ${R ? '' : 'nuevo'}"><td>Σ</td><td class="${T.x.cls}">${sx}</td><td class="${T.y.cls}">${sy}</td>`
+      + T.cols.map(cl => `<td class="${cl.cls}">${fH(c[cl.sum])}</td>`).join('')
+      + (R >= 1 ? '<td></td>' : '') + (R >= 2 ? '<td></td>' : '')
+      + (R >= 3 ? `<td class="c-ssr ${R === 4 ? nu : ''}">${R === 4 ? fH(c.ssr) : ''}</td>` : '') + '</tr>';
+  }
+  return h + '</tbody></table>';
+}
+
+function renderTablaCalc() {
+  const k = estado.cols, c = estado.calc, T = defTabla(), nc = T.cols.length;
+  $('leadTablas').innerHTML = T.lead;
+  $('tablaCalc').innerHTML = construirTabla(k, 0, false);
+  const info = ['Presiona el botón para agregar la primera columna.',
+    ...T.cols.map(cl => `<b class="${cl.cls}">${cl.h}</b>: ${cl.desc}`),
+    '<b>Σ</b>: sumatorias de las columnas. Son los ingredientes de todas las ecuaciones; fíjate que conservan su color.'];
+  $('colInfo').innerHTML = info[k];
+  const claves = [T.x.sum, T.y.sum, ...T.cols.map(cl => cl.sum)].filter(Boolean);
+  $('leyenda').innerHTML = k >= nc + 1
+    ? `<span class="chip c-n">n = ${c.n}</span>` + claves.map(s => `<span class="chip ${CLS[s]}">${SYM[s]}</span>`).join('') : '';
+  const etiquetas = [...T.cols.map(cl => `➕ Agregar columna ${cl.h}`), 'Σ Calcular las sumatorias'];
+  $('btnCol').textContent = etiquetas[Math.min(k, nc)];
+}
+
+function bloqueLinea(key, rhsSim, rhsNum, valor) {
+  return `<div class="formula sim">${SYMB(key)} = ${rhsSim}</div>
+          <div class="formula">${SYMB(key)} = ${rhsNum} = <b class="res">${V(key, fF(valor))}</b></div>`;
+}
+
+function htmlPaso(i, animar) {
+  const c = estado.calc, m = estado.modelo, vx = m === 'pot' ? 'X' : 'x', vy = m === 'lin' ? 'y' : 'Y';
+  const tA = { lin: '', pot: ' (A = log a)', exp: ' (A = ln a)' }[m], tB = m === 'lin' ? '' : ' (B = b)';
+  switch (i) {
+    case 0: return `<h3>Paso 1 · Denominador común</h3>${bloqueLinea('D', EQ.D(SYMB), EQ.D(NUMB), c.D)}`;
+    case 1: return `<h3>Paso 2 · Ordenada al origen${tA}</h3>${bloqueLinea('A', EQ.A(SYMB), EQ.A(NUMB), c.A)}`;
+    case 2: return `<h3>Paso 3 · Pendiente${tB}</h3>${bloqueLinea('B', EQ.B(SYMB), EQ.B(NUMB), c.B)}`;
+    case 3: return `<h3>Paso 4 · Coeficiente de correlación</h3>${bloqueLinea('r', EQ.r(SYMB), EQ.r(NUMB), c.r)}
+                    <div class="formula">r² = ${fF(c.r * c.r)}</div>`;
+    case 4: {   // se construye con clics, igual que la primera tabla: recta → desviación → d² → Σd²
+      const s = (i === estado.paso - 1) ? estado.sub : 4;
+      const info = [`Presiona el botón para agregar la primera columna nueva: la <b>recta</b> evaluada en cada ${vx}.`,
+        `<b>recta</b>: <i>${vy}<sub>aj</sub></i> = A + B·<i>${vx}</i> evaluada en cada ${vx}.`,
+        `<b>desviación</b>: <i>d</i> = <i>${vy}</i> − <i>${vy}<sub>aj</sub></i>, la diferencia entre el dato y la recta.`,
+        '<b class="c-ssr">d²</b>: cada desviación elevada al cuadrado.',
+        '<b>Σ</b>: se suma la columna d² para obtener Σd².'][s];
+      return `<h3>Paso 5 · Recta ajustada, desviaciones y Σd²</h3>
+      <div class="formula sim"><i>${vy}<sub>aj</sub></i> = ${SYMB('A')} + ${SYMB('B')}·<i>${vx}</i></div>
+      <div class="formula"><i>${vy}<sub>aj</sub></i> = ${NUMB('A')} + ${NUMB('B')}·<i>${vx}</i></div>
+      <p class="lead" style="margin:6px 0 10px">${info}</p>
+      <div class="tablewrap">${construirTabla(defTabla().cols.length + 1, s, animar)}</div>
+      ${s >= 4 ? `<div class="formula" style="margin-top:8px">${SYMB('ssr')} = <b class="res">${V('ssr', fF(c.ssr))}</b></div>` : ''}`;
+    }
+    case 5: return `<h3>Paso 6 · Desviación estándar de los residuos</h3>${bloqueLinea('s', EQ.s(SYMB), EQ.s(NUMB), c.s)}`;
+    case 6: return `<h3>Paso 7 · Error de la ordenada al origen</h3>${bloqueLinea('dA', EQ.dA(SYMB), EQ.dA(NUMB), c.dA)}`;
+    case 7: return `<h3>Paso 8 · Error de la pendiente</h3>${bloqueLinea('dB', EQ.dB(SYMB), EQ.dB(NUMB), c.dB)}`;
+    case 8: return `<h3>Paso 9 · Regreso al modelo: parámetros a y b</h3>${bloqueLinea('a', EQ.a(SYMB), EQ.a(NUMB), c.a)}
+      <div class="formula">${V('B', '<i>b</i>')} = ${SYMB('B')} = <b class="res">${V('B', fF(c.B))}</b></div>`;
+    case 9: return `<h3>Paso 10 · Errores de a y b (propagación)</h3>
+      <p class="lead" style="margin:2px 0 6px">${m === 'pot'
+        ? `Como <i>a</i> = 10<sup>A</sup>, la derivada es d<i>a</i>/d<i>A</i> = <i>a</i>·ln 10, con ln 10 = ${fF(Math.LN10)}.`
+        : 'Como <i>a</i> = e<sup>A</sup>, la derivada es d<i>a</i>/d<i>A</i> = e<sup>A</sup> = <i>a</i>; entonces Δ<i>a</i> = <i>a</i>·Δ<i>A</i>.'}</p>
+      ${bloqueLinea('da', EQ.da(SYMB), EQ.da(NUMB), c.da)}
+      <div class="formula">${V('dB', 'Δ<i>b</i>')} = ${SYMB('dB')} = <b class="res">${V('dB', fF(c.dB))}</b></div>`;
+  }
+  return '';
+}
+
+function renderReemp(animar) {
+  $('leadReemp').innerHTML = 'Mira cómo cada número conserva el color de su sumatoria: ecuación → reemplazo → resultado.' + (estado.modelo === 'lin' ? '' : ` Al final se deshace el logaritmo (con ${estado.modelo === 'pot' ? '10' : 'e'}<sup>A</sup>) para volver a <i>a</i> y <i>b</i>.`);
+  let h = '';
+  for (let i = 0; i < estado.paso; i++) {
+    const nuevo = animar && i === estado.paso - 1;
+    h += `<div class="paso ${nuevo ? 'aparece' : ''}">${htmlPaso(i, nuevo)}</div>`;
+  }
+  $('reemp').innerHTML = h;
+}
+
+function siguientePaso() {
+  if (estado.paso >= totalPasos()) return;
+  if (estado.paso === 5 && estado.sub < 4) {          // dentro del paso 5: una columna (o la suma) por clic
+    estado.sub++; renderReemp(true); actualizarUI(); return;
+  }
+  estado.paso++;
+  if (estado.paso === 5) estado.sub = 0;
+  renderReemp(true); actualizarUI();
+  const ult = $('reemp').lastElementChild; if (ult && estado.paso > 1) setTimeout(() => ult.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+}
+
+/* ============================================================
+   ETAPA 5 — RESULTADOS CON REDONDEO Y GRÁFICO
+   ============================================================ */
+const termHTML = o => aHTML({ mant: o.mant, exp: o.exp });
+function parHTML(rx) {      // (valor ± error)×10^n
+  const v = aHTML({ mant: rx.val.mant, exp: null }), e = aHTML({ mant: rx.err.mant, exp: null });
+  return rx.val.exp !== null ? `(${v} ± ${e})×10<sup>${String(rx.val.exp).replace('-', '−')}</sup>` : `(${v} ± ${e})`;
+}
+
+function renderResultados(animar) {
+  const c = estado.calc, modo = estado.notacion, m = estado.modelo;
+  const rA = redondearConError(c.A, c.dA, modo), rB = redondearConError(c.B, c.dB, modo);
+  const ra = m === 'lin' ? null : redondearConError(c.a, c.da, modo);
+  const rr = redondeoPar(c.r, 5), rr2 = redondeoPar(c.r * c.r, 5);
+  const rTxt = isFinite(c.r) ? aHTML({ mant: (rr.neg ? '-' : '') + qATexto(rr.q, 5), exp: null }) : 'no definido';
+  const r2Txt = isFinite(c.r) ? aHTML({ mant: qATexto(rr2.q, 5), exp: null }) : '—';
+  const absB = { mant: rB.val.mant.replace('-', ''), exp: rB.val.exp };
+  const signoB = rB.val.mant.startsWith('-') ? '−' : '+';
+  const env = o => o.exp !== null ? `(${termHTML(o)})` : termHTML(o);       // paréntesis si hay notación científica
+  const L = { lin: ['y', 'x'], pot: ['log <i>y</i>', 'log <i>x</i>'], exp: ['ln <i>y</i>', '<i>x</i>'] }[m];   // [lado izquierdo, variable]
+  const ecLin = `${m === 'lin' ? '<i>y</i>' : L[0]} = <span class="c-A">${termHTML(rA.val)}</span> ${signoB} <span class="c-B">${termHTML(absB)}</span>·${m === 'lin' ? '<i>x</i>' : L[1]}`;
+
+  const ar = Math.abs(c.r), b = c.B;
+  const calidad = !isFinite(c.r) ? 'no definido' : ar >= .99 ? 'correlación lineal excelente' : ar >= .95 ? 'correlación lineal muy fuerte'
+                : ar >= .8 ? 'correlación lineal fuerte' : ar >= .5 ? 'correlación moderada' : 'correlación débil';
+  const pos = isFinite(c.r) ? (c.r + 1) / 2 * 100 : 50;
+  const entre = { lin: '', pot: ' entre log x y log y', exp: ' entre x y ln y' }[m];
+  const gauge = `<div class="gauge"><div class="mk" style="left:calc(${pos}% - 2px)"></div></div><div class="gauge-et"><span>−1</span><span>0</span><span>+1</span></div>`;
+  const sentido = c.r < 0 ? 'pendiente negativa (y disminuye al aumentar x)' : 'pendiente positiva (y aumenta al aumentar x)';
+  const kr = `<div class="kpi dest"><small>Coeficiente de correlación</small><div class="grande c-r"><span class="caja">r = ${rTxt}</span></div><small>r² = ${r2Txt}</small>${gauge}
+        <small>${calidad}${entre}${m === 'lin' ? '; ' + sentido : ''}.</small></div>`;
+  const ctrl = (tit, cv) => `<h3 class="subtit">${tit}</h3><div class="cw"><canvas id="${cv}"></canvas></div>
+    <div class="marcador"><span>Σd² = <b class="c-ssr" id="ssrAnim">${fH(c.ssr, 7)}</b></span>
+      <label style="color:var(--suave)"><input type="checkbox" id="chkCuadRes" checked> mostrar cuadrados de los residuos</label>
+      <button class="sec" id="btnAnim">▶ Ver cómo el método encuentra la recta</button></div>`;
+
+  if (m === 'lin') {
+    $('resultados').innerHTML = `
+    <div class="kpis">
+      <div class="kpi dest"><small>Ordenada al origen</small><div class="grande c-A"><span class="caja">A = ${parHTML(rA)}</span></div><small>valor de y cuando x = 0</small></div>
+      <div class="kpi dest"><small>Pendiente</small><div class="grande c-B"><span class="caja">B = ${parHTML(rB)}</span></div><small>cambio de y por unidad de x</small></div>
+      ${kr}
+    </div>
+    <div class="ecuacion"><small style="color:var(--suave)">Ecuación ajustada</small><div class="formula"><span class="caja">${ecLin}</span></div></div>
+    ${ctrl('La recta sobre los datos', 'cvLin')}`;
+    registrar('cvLin', { datos: c.lin, recta: { A: c.A, B: c.B }, cuadrados: true, lx: 'x', ly: 'y' });
+    if (animar) animarRecta();
+    return;
+  }
+
+  const pot = m === 'pot', lg = pot ? 'log' : 'ln';
+  const ecMod = pot ? `<i>y</i> = <span class="c-a">${env(ra.val)}</span>·<i>x</i><sup><span class="c-B">${env(rB.val)}</span></sup>`
+                    : `<i>y</i> = <span class="c-a">${env(ra.val)}</span>·e<sup><span class="c-B">${env(rB.val)}</span>·<i>x</i></sup>`;
+  const interp = pot
+    ? (Math.abs(b - 1) < .1 ? 'casi proporcional (y ∝ x)' : Math.abs(b - 2) < .15 ? 'cuadrática (y ∝ x²)' : Math.abs(b - .5) < .08 ? 'tipo raíz cuadrada (y ∝ √x)'
+       : b < 0 ? 'y disminuye al aumentar x (relación inversa)' : b > 1 ? 'y crece más rápido que x' : 'y crece más lento que x')
+    : (b < 0 ? 'decaimiento exponencial (y disminuye al aumentar x)' : 'crecimiento exponencial (y aumenta al aumentar x)');
+
+  $('resultados').innerHTML = `
+    <h3 class="subtit">Recta linealizada: ${lg} y = A + B·${pot ? 'log x' : 'x'}</h3>
+    <div class="kpis">
+      <div class="kpi dest"><small>Ordenada al origen (A = ${lg} a)</small><div class="grande c-A"><span class="caja">A = ${parHTML(rA)}</span></div><small>valor de ${lg} y cuando ${pot ? 'log x' : 'x'} = 0</small></div>
+      <div class="kpi dest"><small>Pendiente (B = b)</small><div class="grande c-B"><span class="caja">B = ${parHTML(rB)}</span></div><small>cambio de ${lg} y por unidad de ${pot ? 'log x' : 'x'}</small></div>
+      ${kr}
+    </div>
+    <div class="ecuacion"><small style="color:var(--suave)">Ecuación linealizada</small><div class="formula"><span class="caja">${ecLin}</span></div></div>
+
+    <h3 class="subtit">Al deshacer ${pot ? 'los logaritmos' : 'el logaritmo'}: modelo ${pot ? 'y = a·x<sup>b</sup>' : 'y = a·e<sup>b·x</sup>'}</h3>
+    <div class="kpis">
+      <div class="kpi dest"><small>Coeficiente a = ${pot ? '10' : 'e'}<sup>A</sup></small><div class="grande c-a"><span class="caja">a = ${parHTML(ra)}</span></div><small>valor de y cuando x = ${pot ? '1' : '0'} · Δa = a·${pot ? 'ln 10·' : ''}ΔA</small></div>
+      <div class="kpi dest"><small>Exponente b = B</small><div class="grande c-B"><span class="caja">b = ${parHTML(rB)}</span></div><small>${interp}</small></div>
+    </div>
+    <div class="ecuacion"><small style="color:var(--suave)">Ecuación ajustada</small><div class="formula"><span class="caja">${ecMod}</span></div></div>
+
+    <h3 class="subtit">Los datos originales y la curva ${pot ? 'y = a·x<sup>b</sup>' : 'y = a·e<sup>b·x</sup>'}</h3>
+    <div class="cw"><canvas id="cvCurva"></canvas></div>
+    <div class="marcador"><button class="sec" id="btnEscala">${estado.escLog ? '↩ Volver a la escala lineal' : (pot ? '🔍 Ver en escala log–log' : '🔍 Ver en escala semilog')}</button></div>
+    <div class="nota-esc" id="notaEsc">${estado.escLog ? TXT_LOG[m] : TXT_LINEAL[m]}</div>
+
+    ${ctrl(`El ajuste lineal de ${lg} y contra ${pot ? 'log x' : 'x'}`, 'cvLin')}`;
+
+  registrar('cvCurva', { tipo: m, datos: estado.datos, a: c.a, b: c.B, u: estado.u });
+  registrar('cvLin', { datos: c.lin, recta: { A: c.A, B: c.B }, cuadrados: true, lx: pot ? 'log x' : 'x', ly: pot ? 'log y' : 'ln y' });
+  if (animar) animarRecta();
+}
+const TXT_LINEAL = { pot: 'En escala lineal los datos siguen una curva. Prueba el botón: ¡los logaritmos la enderezan!', exp: 'En escala lineal los datos siguen una curva. Prueba el botón: ¡el eje y logarítmico la endereza!' };
+const TXT_LOG = { pot: 'En escala log–log la curva se vuelve una recta: su pendiente es el exponente b.', exp: 'En escala semilog (y logarítmica, x lineal) la exponencial se vuelve una recta: su pendiente es proporcional a b.' };
+
+/* Animación de escala: los ejes pasan suavemente de lineales a logarítmicos (pot: ambos; exp: solo y) y la curva se endereza */
+function animarEscala() {
+  const o = graficos.cvCurva; if (!o) return;
+  const m = estado.modelo, desde = estado.u, hacia = estado.escLog ? 0 : 1, t0 = performance.now(), dur = 1500;
+  estado.escLog = hacia === 1;
+  $('btnEscala').textContent = estado.escLog ? '↩ Volver a la escala lineal' : (m === 'pot' ? '🔍 Ver en escala log–log' : '🔍 Ver en escala semilog');
+  $('notaEsc').textContent = estado.escLog ? TXT_LOG[m] : TXT_LINEAL[m];
+  cancelAnimationFrame(estado.raf2);
+  const marco = t => {
+    const k = Math.min(1, (t - t0) / dur), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    estado.u = desde + (hacia - desde) * e;
+    if (graficos.cvCurva) { graficos.cvCurva.u = estado.u; dibujar('cvCurva'); }
+    if (k < 1) estado.raf2 = requestAnimationFrame(marco);
+  };
+  estado.raf2 = requestAnimationFrame(marco);
+}
+
+/* Animación: la recta parte horizontal (en la media de y) y viaja hasta la óptima; los cuadrados se encogen */
+function animarRecta() {
+  const c = estado.calc, ym = c.sy / c.n, t0 = performance.now(), dur = 1800;
+  cancelAnimationFrame(estado.raf);
+  const marco = t => {
+    const u = Math.min(1, (t - t0) / dur), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const A = ym + (c.A - ym) * e, B = c.B * e;
+    if (!graficos.cvLin) return;
+    graficos.cvLin.recta = { A, B }; dibujar('cvLin');
+    const el = $('ssrAnim'); if (el) el.innerHTML = fH(ssrManual(A, B), 7);
+    if (u < 1) estado.raf = requestAnimationFrame(marco);
+  };
+  estado.raf = requestAnimationFrame(marco);
+}
+
+/* ============================================================
+   GRÁFICO PRINCIPAL (canvas): puntos, recta, cuadrados de residuos, hover
+   ============================================================ */
+function registrar(id, opts) {
+  graficos[id] = Object.assign({ hover: -1 }, opts);
+  dibujar(id);
+  const cv = $(id);
+  if (cv && !cv._hover) {      // eventos de ratón (una sola vez por canvas)
+    cv._hover = true;
+    cv.addEventListener('mousemove', ev => {
+      const o = graficos[id]; if (!o || !o.geo) return;
+      const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+      let best = -1, bd = 14;
+      o.geo.pts.forEach((p, i) => { const d = Math.hypot(p.x - mx, p.y - my); if (d < bd) { bd = d; best = i; } });
+      if (best !== o.hover) { o.hover = best; dibujar(id); }
+    });
+    cv.addEventListener('mouseleave', () => { const o = graficos[id]; if (o && o.hover !== -1) { o.hover = -1; dibujar(id); } });
+  }
+}
+function dibujar(id) { const o = graficos[id], cv = $(id); if (o && cv) ({ pot: dibujarPot, exp: dibujarExp }[o.tipo] || dibujarGrafico)(cv, o); }
+
+function dibujarGrafico(cv, o) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = W < 480 ? 58 : 80, R = 16, T = 14, Bm = 46, pw = W - L - R, ph = H - T - Bm;
+
+  // rangos de los ejes con un pequeño margen
+  const d = o.datos, xs = d.map(p => p.x), ys = d.map(p => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = (x1 - x0) || Math.abs(x0) || 1, sy = (y1 - y0) || Math.abs(y0) || 1;
+  const tx = marcasBonitas(x0 - 0.04 * sx, x1 + 0.04 * sx, Math.max(3, Math.min(7, Math.floor(pw / 68)))), ty = marcasBonitas(y0 - 0.08 * sy, y1 + 0.08 * sy, 6);
+  const X = v => L + (v - tx.ini) / (tx.fin - tx.ini) * pw, Y = v => T + ph - (v - ty.ini) / (ty.fin - ty.ini) * ph;
+
+  // rejilla y etiquetas
+  g.font = '12px system-ui, sans-serif'; g.textBaseline = 'middle'; g.lineWidth = 1;
+  g.strokeStyle = 'rgba(147,161,181,.14)'; g.fillStyle = '#93a1b5'; g.textAlign = 'center';
+  for (const m of tx.marcas) { const px = X(m); g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.fillText(fT(m, 4), px, T + ph + 16); }
+  g.textAlign = 'right';
+  for (const m of ty.marcas) { const py = Y(m); g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke(); g.fillText(fT(m, 4), L - 8, py); }
+  g.strokeStyle = 'rgba(147,161,181,.45)'; g.strokeRect(L, T, pw, ph);
+  g.fillStyle = '#c9d4e3'; g.textAlign = 'center'; g.font = 'italic 15px Georgia, serif';
+  g.fillText(o.lx || 'x', L + pw / 2, H - 10);
+  g.save(); g.translate(16, T + ph / 2); g.rotate(-Math.PI / 2); g.fillText(o.ly || 'y', 0, 0); g.restore();
+
+  // contenido recortado al área del gráfico: cuadrados, residuos y recta
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  const rc = o.recta;
+  if (rc && o.cuadrados) {
+    d.forEach(p => {
+      const px = X(p.x), py = Y(p.y), pl = Y(rc.A + rc.B * p.x), lado = Math.abs(py - pl);
+      if (lado < 0.6) return;
+      const izq = (px + lado > L + pw) ? px - lado : px;                       // el cuadrado crece hacia donde hay espacio
+      g.fillStyle = 'rgba(240,136,62,.20)'; g.strokeStyle = 'rgba(240,136,62,.75)'; g.lineWidth = 1;
+      g.fillRect(izq, Math.min(py, pl), lado, lado); g.strokeRect(izq, Math.min(py, pl), lado, lado);
+    });
+  }
+  if (rc) {
+    d.forEach(p => {   // segmento del residuo
+      g.strokeStyle = 'rgba(240,136,62,.9)'; g.lineWidth = 1.4; g.beginPath();
+      g.moveTo(X(p.x), Y(p.y)); g.lineTo(X(p.x), Y(rc.A + rc.B * p.x)); g.stroke();
+    });
+    g.strokeStyle = '#f0883e'; g.lineWidth = 2.4; g.beginPath();
+    g.moveTo(X(tx.ini), Y(rc.A + rc.B * tx.ini)); g.lineTo(X(tx.fin), Y(rc.A + rc.B * tx.fin)); g.stroke();
+  }
+  g.restore();
+
+  // puntos de datos (y su geometría para el hover)
+  const pts = [];
+  d.forEach((p, i) => {
+    const px = X(p.x), py = Y(p.y); pts.push({ x: px, y: py });
+    g.beginPath(); g.arc(px, py, o.hover === i ? 7 : 5, 0, 6.2832);
+    g.fillStyle = '#58a6ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b0f16'; g.stroke();
+  });
+  o.geo = { pts };
+
+  // etiqueta flotante del punto señalado
+  if (o.hover >= 0) {
+    const p = d[o.hover], q = pts[o.hover];
+    const lin = [`n = ${o.hover + 1}`, `${o.lx || 'x'} = ${fT(p.x, 6)}`, `${o.ly || 'y'} = ${fT(p.y, 6)}`];
+    if (rc) lin.push(`d = ${fT(p.y - rc.A - rc.B * p.x, 4)}`);
+    g.font = '12px system-ui, sans-serif'; g.textAlign = 'left';
+    const w = Math.max(...lin.map(t => g.measureText(t).width)) + 16, h = lin.length * 17 + 10;
+    let bx = q.x + 12, by = q.y - h - 8; if (bx + w > W - 4) bx = q.x - w - 12; if (by < 4) by = q.y + 12;
+    g.fillStyle = 'rgba(8,12,20,.95)'; g.strokeStyle = '#58a6ff'; g.lineWidth = 1;
+    g.fillRect(bx, by, w, h); g.strokeRect(bx, by, w, h);
+    g.fillStyle = '#e8eef7'; lin.forEach((t, i) => g.fillText(t, bx + 8, by + 14 + i * 17));
+  }
+}
+
+/* Datos originales + curva y = a·e^(b·x). o.u ∈ [0,1] mezcla el eje y: 0 = lineal, 1 = logarítmico (la curva se vuelve recta) */
+function dibujarExp(cv, o) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 80, R = 16, T = 14, Bm = 46, pw = W - L - R, ph = H - T - Bm, e = o.u;
+
+  const d = o.datos, f = x => o.a * Math.exp(o.b * x);
+  const xs = d.map(p => p.x), ys = d.map(p => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), sp = (x1 - x0) || Math.abs(x0) || 1;
+  const xa = x0 - 0.05 * sp, xb = x1 + 0.08 * sp;                           // tramo de la curva y del eje x (siempre lineal)
+  const ymin = Math.min(...ys, f(xa), f(xb)), ymax = Math.max(...ys, f(xa), f(xb));
+  const tx = marcasBonitas(xa, xb, 7), ty = marcasBonitas(0, ymax * 1.08, 6);
+  let ly0 = Math.floor(Math.log10(ymin * 0.9)), ly1 = Math.ceil(Math.log10(ymax * 1.1));
+  if (ly1 === ly0) ly1++;
+  const lg = v => Math.log10(Math.max(v, 1e-300));
+  const PX = v => L + (v - tx.ini) / (tx.fin - tx.ini) * pw;
+  const YL = v => T + ph - (v - ty.ini) / (ty.fin - ty.ini) * ph, YG = v => T + ph - (lg(Math.max(v, Math.pow(10, ly0))) - ly0) / (ly1 - ly0) * ph;
+  const PY = v => (1 - e) * YL(v) + e * YG(v);
+
+  // rejilla: x siempre lineal; en y las marcas lineales se desvanecen mientras aparecen las décadas (cada una viaja a su nueva posición)
+  g.font = '12px system-ui, sans-serif'; g.textBaseline = 'middle'; g.lineWidth = 1; g.fillStyle = '#93a1b5';
+  g.strokeStyle = 'rgba(147,161,181,.16)'; g.textAlign = 'center';
+  for (const m of tx.marcas) { const px = PX(m); g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.fillText(fT(m, 4), px, T + ph + 16); }
+  if (e < 0.999) {
+    g.globalAlpha = 1 - e; g.textAlign = 'right';
+    for (const m of ty.marcas) { const py = PY(m); g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke(); g.fillText(fT(m, 4), L - 8, py); }
+  }
+  if (e > 0.001) {
+    g.globalAlpha = e; g.textAlign = 'right';
+    for (let n = ly0; n <= ly1; n++) for (let m = 1; m <= 9; m++) {
+      const v = m * Math.pow(10, n); if (v < Math.pow(10, ly0) || v > Math.pow(10, ly1)) continue;
+      const py = PY(v); g.strokeStyle = m === 1 ? 'rgba(147,161,181,.28)' : 'rgba(147,161,181,.10)';
+      g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke();
+      if (m === 1) g.fillText('10' + supTxt(n), L - 8, py);
+    }
+  }
+  g.globalAlpha = 1; g.strokeStyle = 'rgba(147,161,181,.45)'; g.strokeRect(L, T, pw, ph);
+  g.fillStyle = '#c9d4e3'; g.textAlign = 'center'; g.font = 'italic 15px Georgia, serif';
+  g.fillText('x', L + pw / 2, H - 10);
+  g.save(); g.translate(16, T + ph / 2); g.rotate(-Math.PI / 2); g.fillText('y', 0, 0); g.restore();
+
+  // curva y = a·e^(b·x) (con y logarítmica es una recta) y rótulo de la escala
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  g.strokeStyle = '#f0883e'; g.lineWidth = 2.6; g.beginPath();
+  for (let i = 0; i <= 140; i++) { const x = xa + (xb - xa) * i / 140, px = PX(x), py = PY(f(x)); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+  g.stroke(); g.restore();
+  g.font = '12px system-ui, sans-serif'; g.textAlign = 'left';
+  g.fillStyle = `rgba(158,203,255,${1 - e})`; g.fillText('escala lineal', L + 10, T + 14);
+  g.fillStyle = `rgba(255,212,121,${e})`; g.fillText('escala semilog (y logarítmica)', L + 10, T + 14);
+
+  // puntos y etiqueta
+  const pts = [];
+  d.forEach((p, i) => {
+    const px = PX(p.x), py = PY(p.y); pts.push({ x: px, y: py });
+    g.beginPath(); g.arc(px, py, o.hover === i ? 7 : 5, 0, 6.2832);
+    g.fillStyle = '#58a6ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b0f16'; g.stroke();
+  });
+  o.geo = { pts };
+  if (o.hover >= 0) {
+    const p = d[o.hover], q = pts[o.hover];
+    const lin = [`n = ${o.hover + 1}`, `x = ${fT(p.x, 6)}`, `y = ${fT(p.y, 6)}`, `a·e^(bx) = ${fT(f(p.x), 6)}`];
+    g.font = '12px system-ui, sans-serif'; g.textAlign = 'left';
+    const w = Math.max(...lin.map(t => g.measureText(t).width)) + 16, hh = lin.length * 17 + 10;
+    let bx = q.x + 12, by = q.y - hh - 8; if (bx + w > W - 4) bx = q.x - w - 12; if (by < 4) by = q.y + 12;
+    g.fillStyle = 'rgba(8,12,20,.95)'; g.strokeStyle = '#58a6ff'; g.lineWidth = 1;
+    g.fillRect(bx, by, w, hh); g.strokeRect(bx, by, w, hh);
+    g.fillStyle = '#e8eef7'; lin.forEach((t, i) => g.fillText(t, bx + 8, by + 14 + i * 17));
+  }
+}
+
+/* Datos originales + curva y = a·x^b. o.u ∈ [0,1] mezcla los ejes: 0 = lineales, 1 = log–log (la curva se vuelve recta) */
+function dibujarPot(cv, o) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 80, R = 16, T = 14, Bm = 46, pw = W - L - R, ph = H - T - Bm, e = o.u;
+
+  const d = o.datos, f = x => o.a * Math.pow(x, o.b);
+  const xs = d.map(p => p.x), ys = d.map(p => p.y);
+  const xa = Math.min(...xs) * 0.8, xb = Math.max(...xs) * 1.25;            // tramo de la curva y de los ejes
+  const cy = [f(xa), f(xb)];
+  const ymin = Math.min(...ys, ...cy), ymax = Math.max(...ys, ...cy);
+  // ejes lineales (desde 0) y logarítmicos (por décadas completas)
+  const tx = marcasBonitas(0, Math.max(...xs) * 1.05, 7), ty = marcasBonitas(0, ymax * 1.08, 6);
+  let lx0 = Math.floor(Math.log10(xa)), lx1 = Math.ceil(Math.log10(xb)), ly0 = Math.floor(Math.log10(ymin * 0.9)), ly1 = Math.ceil(Math.log10(ymax * 1.1));
+  if (lx1 === lx0) lx1++; if (ly1 === ly0) ly1++;
+  const lg = v => Math.log10(Math.max(v, 1e-300));
+  const XL = v => L + (v - tx.ini) / (tx.fin - tx.ini) * pw, XG = v => L + (lg(Math.max(v, Math.pow(10, lx0))) - lx0) / (lx1 - lx0) * pw;
+  const YL = v => T + ph - (v - ty.ini) / (ty.fin - ty.ini) * ph, YG = v => T + ph - (lg(Math.max(v, Math.pow(10, ly0))) - ly0) / (ly1 - ly0) * ph;
+  const PX = v => (1 - e) * XL(v) + e * XG(v), PY = v => (1 - e) * YL(v) + e * YG(v);
+
+  // rejilla: las marcas lineales se desvanecen mientras aparecen las de décadas (cada una viaja a su nueva posición)
+  g.font = '12px system-ui, sans-serif'; g.textBaseline = 'middle'; g.lineWidth = 1; g.fillStyle = '#93a1b5';
+  if (e < 0.999) {
+    g.globalAlpha = 1 - e; g.strokeStyle = 'rgba(147,161,181,.16)'; g.textAlign = 'center';
+    for (const m of tx.marcas) { const px = PX(m); g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.fillText(fT(m, 4), px, T + ph + 16); }
+    g.textAlign = 'right';
+    for (const m of ty.marcas) { const py = PY(m); g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke(); g.fillText(fT(m, 4), L - 8, py); }
+  }
+  if (e > 0.001) {
+    g.globalAlpha = e;
+    const dec = (n0, n1, P, horiz) => {
+      for (let n = n0; n <= n1; n++) for (let m = 1; m <= 9; m++) {
+        const v = m * Math.pow(10, n); if (v < Math.pow(10, n0) || v > Math.pow(10, n1)) continue;
+        const p = P(v); g.strokeStyle = m === 1 ? 'rgba(147,161,181,.28)' : 'rgba(147,161,181,.10)'; g.beginPath();
+        if (horiz) { g.moveTo(L, p); g.lineTo(L + pw, p); } else { g.moveTo(p, T); g.lineTo(p, T + ph); }
+        g.stroke();
+        if (m === 1) { g.textAlign = horiz ? 'right' : 'center'; g.fillText('10' + supTxt(n), horiz ? L - 8 : p, horiz ? p : T + ph + 16); }
+      }
+    };
+    dec(lx0, lx1, PX, false); dec(ly0, ly1, PY, true);
+  }
+  g.globalAlpha = 1; g.strokeStyle = 'rgba(147,161,181,.45)'; g.strokeRect(L, T, pw, ph);
+  g.fillStyle = '#c9d4e3'; g.textAlign = 'center'; g.font = 'italic 15px Georgia, serif';
+  g.fillText('x', L + pw / 2, H - 10);
+  g.save(); g.translate(16, T + ph / 2); g.rotate(-Math.PI / 2); g.fillText('y', 0, 0); g.restore();
+
+  // curva y = a·x^b (sobre ejes log–log es una recta) y rótulo de la escala
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  g.strokeStyle = '#f0883e'; g.lineWidth = 2.6; g.beginPath();
+  for (let i = 0; i <= 140; i++) { const x = xa * Math.pow(xb / xa, i / 140), px = PX(x), py = PY(f(x)); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+  g.stroke(); g.restore();
+  g.font = '12px system-ui, sans-serif'; g.textAlign = 'left';
+  g.fillStyle = `rgba(158,203,255,${1 - e})`; g.fillText('escala lineal', L + 10, T + 14);
+  g.fillStyle = `rgba(255,212,121,${e})`; g.fillText('escala log–log', L + 10, T + 14);
+
+  // puntos y etiqueta
+  const pts = [];
+  d.forEach((p, i) => {
+    const px = PX(p.x), py = PY(p.y); pts.push({ x: px, y: py });
+    g.beginPath(); g.arc(px, py, o.hover === i ? 7 : 5, 0, 6.2832);
+    g.fillStyle = '#58a6ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b0f16'; g.stroke();
+  });
+  o.geo = { pts };
+  if (o.hover >= 0) {
+    const p = d[o.hover], q = pts[o.hover];
+    const lin = [`n = ${o.hover + 1}`, `x = ${fT(p.x, 6)}`, `y = ${fT(p.y, 6)}`, `a·x^b = ${fT(f(p.x), 6)}`];
+    g.font = '12px system-ui, sans-serif'; g.textAlign = 'left';
+    const w = Math.max(...lin.map(t => g.measureText(t).width)) + 16, hh = lin.length * 17 + 10;
+    let bx = q.x + 12, by = q.y - hh - 8; if (bx + w > W - 4) bx = q.x - w - 12; if (by < 4) by = q.y + 12;
+    g.fillStyle = 'rgba(8,12,20,.95)'; g.strokeStyle = '#58a6ff'; g.lineWidth = 1;
+    g.fillRect(bx, by, w, hh); g.strokeRect(bx, by, w, hh);
+    g.fillStyle = '#e8eef7'; lin.forEach((t, i) => g.fillText(t, bx + 8, by + 14 + i * 17));
+  }
+}
+
+function redibujarGraficos() {
+  Object.keys(graficos).forEach(dibujar);
+}
+
+/* ============================================================
+   REFRESCAR (cambio de notación o separador) y EVENTOS
+   ============================================================ */
+function refrescarTodo() {
+  renderDatos();
+  if (estado.etapa === 1) renderDiagnostico();
+  if (estado.etapa >= 2) renderEcuaciones();
+  if (estado.etapa >= 3) renderTablaCalc();
+  if (estado.etapa >= 4) renderReemp(false);
+  if (estado.etapa >= 5) renderResultados(false);
+}
+
+function init() {
+  // --- opciones superiores
+  $('selNot').addEventListener('change', e => { estado.notacion = e.target.value; refrescarTodo(); });
+  $('selSep').addEventListener('change', e => { estado.sep = e.target.value; refrescarTodo(); });
+  $('btnReiniciar').addEventListener('click', () => { reiniciarDatos(); irEtapa(0, false); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  // --- probador de notación
+  $('probNot').addEventListener('input', e => {
+    const v = parseNumero(e.target.value);
+    $('probRes').innerHTML = e.target.value.trim() === '' ? '' : v === null ? '<span style="color:#ff9b94">no se entiende</span>' : `→ se lee como ${fF(v)}`;
+  });
+
+  // --- tabla por columnas: Enter registra/baja; flechas ↑↓ se mueven; al salir de una celda editada se guarda
+  const td = $('tablaDatos');
+  td.addEventListener('keydown', e => {
+    if (!e.target.matches('input[data-col]')) return;
+    if (e.key === 'Enter') { e.preventDefault(); enterCelda(e.target); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const col = e.target.dataset.col, i = Number(e.target.dataset.i) + (e.key === 'ArrowDown' ? 1 : -1), s = selCelda(col, i);
+      if (s) { e.preventDefault(); s.focus(); s.select(); }
+    }
+  });
+  td.addEventListener('input', e => e.target.classList.remove('mal'));
+  td.addEventListener('change', e => {
+    const inp = e.target; if (!inp.matches('input.celda') || inp.classList.contains('pend')) return;
+    const col = inp.dataset.col, ars = col === 'x' ? estado.colXs : estado.colYs, i = Number(inp.dataset.i), v = parseNumero(inp.value);
+    if (v === null) { inp.value = strCelda(ars[i]); return msg('Valor no válido; se restauró el anterior. ' + AYUDA_NUM, true); }
+    guardarCelda(col, i, v, inp.value);
+  });
+  $('btnPasarY').addEventListener('click', pasarAY);
+  $('btnDeshacer').addEventListener('click', deshacer);
+  $('btnLimpiar').addEventListener('click', () => { reiniciarDatos(); renderDatos({ conservar: false }); enfocarPend(); });
+  $('btnEditar').addEventListener('click', () => irEtapa(0, false));
+
+  // --- etapa 0 → 1: validar los datos y mostrar el diagnóstico de los tres modelos
+  $('btnContinuar').addEventListener('click', () => {
+    confirmarUltimaY();                                                                   // y escrita pero sin Enter
+    if (estado.fase !== 'listo') return msg(estado.fase === 'x'
+      ? 'Primero cierra la columna x (Enter sobre una celda vacía) y luego llena la columna y.'
+      : `Faltan ${estado.colX.length - estado.colY.length} valor(es) de y.`, true);
+    estado.datos = estado.colX.map((x, i) => ({ x, y: estado.colY[i], xs: estado.colXs[i], ys: estado.colYs[i] }));
+    if (estado.datos.length < 3) return msg('Se necesitan al menos 3 puntos (para poder calcular los errores con n − 2).', true);
+    estado.diag = diagnostico(estado.datos);
+    if (!estado.diag.mejor) return msg('Con estos datos no se puede ajustar ningún modelo (¿todos los valores de x son iguales?).', true);
+    msg(''); irEtapa(1);
+  });
+
+  // --- elegir modelo en el diagnóstico (botones de cada tarjeta) y cambiar de modelo más adelante
+  $('diagCards').addEventListener('click', e => { const b = e.target.closest('button[data-modelo]'); if (b && !b.disabled) elegirModelo(b.dataset.modelo); });
+  $('btnCambiar').addEventListener('click', () => irEtapa(1));
+
+  // --- etapas 2 → 5
+  $('btnTablas').addEventListener('click', () => irEtapa(3));
+  $('btnCol').addEventListener('click', () => { estado.cols++; renderTablaCalc(); actualizarUI(); });
+  $('btnReemp').addEventListener('click', () => irEtapa(4));
+  $('btnPaso').addEventListener('click', siguientePaso);
+  $('btnTodo').addEventListener('click', () => { estado.paso = totalPasos(); estado.sub = 4; renderReemp(false); actualizarUI(); });
+  $('btnRes').addEventListener('click', () => irEtapa(5));
+  $('btnNuevo').addEventListener('click', () => { reiniciarDatos(); irEtapa(0, false); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  // --- controles dinámicos de la etapa de resultados (se crean al renderizar)
+  $('resultados').addEventListener('click', e => { if (e.target.id === 'btnAnim') animarRecta(); if (e.target.id === 'btnEscala') animarEscala(); });
+  $('resultados').addEventListener('change', e => {
+    if (e.target.id === 'chkCuadRes') { if (graficos.cvLin) { graficos.cvLin.cuadrados = e.target.checked; dibujar('cvLin'); } }
+  });
+
+  // --- redibujar al cambiar el tamaño de la ventana
+  let tm; window.addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(redibujarGraficos, 120); });
+
+  renderDatos(); actualizarUI(); enfocarPend();
+}
+init();
+</script>
+</body>
+</html>
