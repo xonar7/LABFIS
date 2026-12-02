@@ -89,6 +89,10 @@ input.celda:focus{border-color:var(--acento); background:#0a1019; box-shadow:0 0
 input.celda.pend{border:1px dashed var(--acento); background:#0f1a2b}
 input.celda.mal{border-color:var(--mal); animation:tiembla .3s}
 .vacio{color:#3a465a; display:block; text-align:right; padding:7px 14px}
+.tabla td.del{width:44px; padding:4px 8px; text-align:center}
+button.x{background:transparent; border:1px solid #6b2c30; color:#f85149; width:30px; height:28px; padding:0; border-radius:7px; line-height:1}
+button.x:hover{background:#2a1517; color:#ff9b94; border-color:#f85149}
+tr.nueva td{background:rgba(88,166,255,.04)}
 .tabla th.activa{box-shadow:inset 0 -3px 0 currentColor}
 .msg{min-height:1.4em; margin-top:8px; font-size:.92rem; color:var(--suave)}
 .msg.err{color:#ff9b94}
@@ -374,11 +378,27 @@ function calcular(datos) {
   const n = datos.length;
   let sx = 0, sy = 0, sxy = 0, sx2 = 0, sy2 = 0;
   for (const p of datos) { sx += p.x; sy += p.y; sxy += p.x * p.y; sx2 += p.x * p.x; sy2 += p.y * p.y; }
-  const D = n * sx2 - sx * sx;
-  const B = (n * sxy - sx * sy) / D;
-  const A = (sy * sx2 - sx * sxy) / D;
-  const r = (n * sxy - sx * sy) / Math.sqrt(D * (n * sy2 - sy * sy));
-  const res = datos.map(p => { const yaj = A + B * p.x, d = p.y - yaj; return { yaj, d, d2: d * d }; });
+  /* Fórmulas del curso con las sumatorias (las mismas que se muestran en las tablas). Si los datos están mal condicionados
+     (x o y con una media enorme frente a su dispersión, p. ej. x = 10⁹ + k) esas fórmulas pierden todas las cifras por cancelación
+     (D = nΣx² − (Σx)² da 0 o basura). En ese caso se recalcula con datos centrados en la media, que da el mismo resultado exacto. */
+  let D = n * sx2 - sx * sx, Qy = n * sy2 - sy * sy;
+  const malCond = !(D > 0) || !(Qy > 0) || n * sx2 / D > 1e5 || n * sy2 / Qy > 1e5;
+  let A, B, r, mx = 0, my = 0, x0 = 0, y0 = 0;
+  if (!malCond) {
+    B = (n * sxy - sx * sy) / D;
+    A = (sy * sx2 - sx * sxy) / D;
+    r = (n * sxy - sx * sy) / Math.sqrt(D * Qy);
+  } else {
+    // Se desplaza por el primer dato (resta casi exacta) para que las medias sean pequeñas y no se pierdan cifras
+    x0 = datos[0].x; y0 = datos[0].y;
+    for (const p of datos) { mx += p.x - x0; my += p.y - y0; } mx /= n; my /= n;
+    let Sxx = 0, Sxy = 0, Syy = 0;
+    for (const p of datos) { const dx = p.x - x0 - mx, dy = p.y - y0 - my; Sxx += dx * dx; Sxy += dx * dy; Syy += dy * dy; }
+    D = n * Sxx;                                                 // n·Σ(x − x̄)² = nΣx² − (Σx)², sin cancelación
+    B = Sxy / Sxx; A = (y0 + my) - B * (x0 + mx);
+    r = Sxy / Math.sqrt(Sxx * Syy);
+  }
+  const res = datos.map(p => { const yaj = malCond ? (y0 + my) + B * (p.x - x0 - mx) : A + B * p.x, d = malCond ? (p.y - y0 - my) - B * (p.x - x0 - mx) : p.y - yaj; return { yaj, d, d2: d * d }; });
   const ssr = res.reduce((s, q) => s + q.d2, 0);
   const s = Math.sqrt(ssr / (n - 2));              // desviación estándar de los residuos
   const dA = s * Math.sqrt(sx2 / D);
@@ -417,7 +437,11 @@ function diagnostico(datos) {
     out[k] = { ok: motivo[k] === '', motivo: motivo[k] };
     if (!out[k].ok) continue;
     const lin = datos.map(TRANSF[k]), c = calcular(lin);
-    if (!isFinite(c.r) || !isFinite(c.D) || Math.abs(c.D) <= 1e-12 * c.n * c.sx2) { out[k].ok = false; out[k].motivo = 'datos sin variación (no se puede ajustar una recta)'; continue; }
+    // sin variación = x o y (ya transformadas) con una dispersión indistinguible del ruido de redondeo (< 1e-12 de su magnitud)
+    const sin = v => { const mn = Math.min(...v), mxv = Math.max(...v); return !(mxv - mn > 1e-12 * Math.max(Math.abs(mn), Math.abs(mxv))); };
+    if (!isFinite(c.r) || !isFinite(c.D) || !(c.D > 0) || sin(lin.map(p => p.x)) || sin(lin.map(p => p.y))) { out[k].ok = false; out[k].motivo = 'datos sin variación (no se puede ajustar una recta)'; continue; }
+    // a = 10^A o e^A fuera del rango representable (desbordamiento o subdesbordamiento): el ajuste no se puede presentar
+    if (k !== 'lin') { const aa = k === 'pot' ? Math.pow(10, c.A) : Math.exp(c.A); if (!isFinite(aa) || aa === 0) { out[k].ok = false; out[k].motivo = 'el coeficiente a = ' + (k === 'pot' ? '10' : 'e') + '^A no es representable (A = ' + c.A.toExponential(2) + '); centre o escale los datos'; continue; } }
     Object.assign(out[k], { lin, c, r: c.r });
   }
   const lista = ['lin', 'pot', 'exp'].filter(k => out[k].ok).sort((a, b) => Math.abs(out[b].r) - Math.abs(out[a].r));
@@ -648,7 +672,7 @@ function guardarCelda(col, i, v, txt) {
 }
 const selCelda = (col, i) => document.querySelector(`input[data-col="${col}"][data-i="${i}"]`);
 function enfocar(col, i) { const el = selCelda(col, i); if (el) { el.focus(); el.select(); } }
-function enfocarPend() { const p = $('inPend'); if (p) p.focus(); }
+function enfocarPend() { const p = $('inPend') || $('inPendX'); if (p) p.focus(); }
 
 function renderDatos(op = {}) {
   const edit = estado.etapa === 0;
@@ -657,27 +681,34 @@ function renderDatos(op = {}) {
     estado.datos.forEach((p, i) => { h += `<tr><td>${i + 1}</td><td class="c-y0">${strHTML(p.xs)}</td><td class="c-y0">${strHTML(p.ys)}</td></tr>`; });
     $('tablaDatos').innerHTML = h + '</tbody></table>'; $('guia').hidden = true; return;
   }
-  // texto que se estaba escribiendo en la celda pendiente (solo se conserva si NO se acaba de registrar un valor)
-  const pv = (op.conservar !== false && $('inPend')) ? $('inPend').value : '';
+  // texto que se estaba escribiendo en las celdas pendientes (solo se conserva si NO se acaba de registrar un valor)
+  const cons = op.conservar !== false;
+  const pv = (cons && $('inPend')) ? $('inPend').value : '';
+  const nx = (cons && $('inPendX')) ? $('inPendX').value : '', ny = (cons && $('inPendY')) ? $('inPendY').value : '';
   const X = estado.colX, Y = estado.colY, f = estado.fase;
   const filas = f === 'x' ? X.length + 1 : X.length;
   const celda = (col, i, v) => `<input class="celda" data-col="${col}" data-i="${i}" value="${v}" autocomplete="off">`;
   const pend = (col, i) => `<input class="celda pend" id="inPend" data-col="${col}" data-i="${i}" placeholder="${col}  ⏎" autocomplete="off">`;
-  let h = `<table class="tabla"><thead><tr><th>n</th><th class="c-y0 ${f === 'x' ? 'activa' : ''}">x</th><th class="c-y0 ${f === 'y' ? 'activa' : ''}">y</th></tr></thead><tbody>`;
+  const borrar = i => `<td class="del"><button class="x" data-del="${i}" title="Eliminar esta fila" aria-label="Eliminar la fila ${i + 1}">×</button></td>`;
+  let h = `<table class="tabla"><thead><tr><th>n</th><th class="c-y0 ${f === 'x' ? 'activa' : ''}">x</th><th class="c-y0 ${f === 'y' ? 'activa' : ''}">y</th><th></th></tr></thead><tbody>`;
   for (let i = 0; i < filas; i++) {
     const cx = i < X.length ? celda('x', i, strCelda(estado.colXs[i])) : pend('x', i);
     const cy = i < Y.length ? celda('y', i, strCelda(estado.colYs[i])) : (f !== 'x' && i === Y.length) ? pend('y', i) : '<span class="vacio">·</span>';
-    h += `<tr><td>${i + 1}</td><td>${cx}</td><td>${cy}</td></tr>`;
+    h += `<tr><td>${i + 1}</td><td>${cx}</td><td>${cy}</td>${i < X.length ? borrar(i) : '<td></td>'}</tr>`;
   }
+  if (f === 'listo')   // tabla completa: siempre queda una fila vacía al final para añadir más datos (x ⏎ y ⏎)
+    h += `<tr class="nueva"><td>${X.length + 1}</td><td><input class="celda pend" id="inPendX" data-col="x" data-nueva="1" placeholder="x  ⏎" autocomplete="off"></td>`
+       + `<td><input class="celda pend" id="inPendY" data-col="y" data-nueva="1" placeholder="y  ⏎" autocomplete="off"></td><td></td></tr>`;
   $('tablaDatos').innerHTML = h + '</tbody></table>';
   if ($('inPend')) $('inPend').value = pv;
+  if ($('inPendX')) { $('inPendX').value = nx; $('inPendY').value = ny; }
   // guía contextual según la fase
   const g = $('guia'); g.hidden = false;
   g.innerHTML = f === 'x'
     ? `Columna <b class="c-y0">x</b> · valores registrados: <b>${X.length}</b>. Escribe el siguiente y pulsa <b>Enter</b> para bajar.${X.length >= 3 ? ' Para terminar la columna: <b>Enter</b> sobre una celda vacía.' : ''}`
     : f === 'y'
       ? `Columna <b class="c-y0">y</b> · llevas <b>${Y.length}</b> de <b>${X.length}</b>. Escribe el valor de y de la fila ${Y.length + 1} y pulsa <b>Enter</b>.`
-      : `Tabla completa: <b>${X.length}</b> puntos. Puedes corregir cualquier celda; luego pulsa «Continuar».`;
+      : `Tabla completa: <b>${X.length}</b> puntos. Puedes <b>corregir</b> cualquier celda, <b>eliminar</b> una fila con <b>×</b> o <b>añadir</b> otra en la última fila (x ⏎ y ⏎); luego pulsa «Continuar».`;
   actualizarUI();
 }
 
@@ -695,6 +726,7 @@ function pasarAY() {
 
 /* Enter dentro de una celda: registra (si es la pendiente) o valida y baja (si ya estaba registrada) */
 function enterCelda(inp) {
+  if (inp.dataset.nueva) return enterNueva(inp);                  // fila vacía del final (tabla completa)
   const col = inp.dataset.col, i = Number(inp.dataset.i), txt = inp.value.trim();
   if (inp.classList.contains('pend')) {
     if (txt === '') {                                       // Enter sobre celda vacía
@@ -720,7 +752,43 @@ function enterCelda(inp) {
   guardarCelda(col, i, v, txt);                                // solo cambia si se editó (conserva el texto original)
   msg('');
   const sig = selCelda(col, i + 1);
-  if (sig) { sig.focus(); sig.select(); } else if ($('inPend')) enfocarPend(); else $('btnContinuar').focus();
+  if (sig) { sig.focus(); sig.select(); } else if ($('inPend')) enfocarPend(); else ($(col === 'x' ? 'inPendX' : 'inPendY') || $('btnContinuar')).focus();
+}
+
+/* Fila nueva al final (tabla completa): Enter en x pasa a y; Enter en y registra la pareja y deja otra fila vacía */
+function enterNueva(inp) {
+  const px = $('inPendX'), py = $('inPendY');
+  if (inp === px) {
+    if (px.value.trim() === '') { msg(''); return $('btnContinuar').focus(); }      // x vacía: se termina de añadir datos
+    if (parseNumero(px.value) === null) return marcarMal(px, AYUDA_NUM);
+    msg(''); return py.focus();
+  }
+  if (px.value.trim() === '') { msg('Escribe primero el valor de x de la fila nueva.', true); return px.focus(); }
+  if (parseNumero(px.value) === null) return marcarMal(px, AYUDA_NUM);
+  if (py.value.trim() === '') return msg('Escribe el valor de y de esta fila.', true);
+  if (parseNumero(py.value) === null) return marcarMal(py, AYUDA_NUM);
+  agregarFila(px.value, py.value);
+}
+function agregarFila(tx, ty) {
+  estado.colX.push(parseNumero(tx)); estado.colXs.push(norm(tx));
+  estado.colY.push(parseNumero(ty)); estado.colYs.push(norm(ty));
+  msg(''); renderDatos({ conservar: false }); enfocar('x', estado.colX.length - 1); $('inPendX').focus();
+}
+/* Si la fila nueva está escrita pero sin Enter, se añade al pulsar «Continuar». Devuelve false si quedó a medias o no es válida */
+function confirmarNuevaFila() {
+  const px = $('inPendX'), py = $('inPendY'); if (!px || !py) return true;
+  const a = px.value.trim(), b = py.value.trim(); if (!a && !b) return true;
+  if (parseNumero(a) === null || parseNumero(b) === null) { msg('La fila nueva está incompleta o tiene un valor no válido: complétala o bórrala.', true); (a ? py : px).focus(); return false; }
+  agregarFila(px.value, py.value); return true;
+}
+/* Eliminar una fila completa (x e y) con el botón × */
+function eliminarFila(i) {
+  if (i < estado.colX.length) { estado.colX.splice(i, 1); estado.colXs.splice(i, 1); }
+  if (i < estado.colY.length) { estado.colY.splice(i, 1); estado.colYs.splice(i, 1); }
+  const nx = estado.colX.length, ny = estado.colY.length;
+  if (nx === 0) estado.fase = 'x';
+  else if (estado.fase !== 'x' && ny === nx) estado.fase = 'listo';
+  msg(''); renderDatos({ conservar: false }); enfocarPend();
 }
 
 /* Si la última y está escrita pero sin Enter, se registra al pulsar «Continuar» */
@@ -1325,9 +1393,11 @@ function init() {
     if (e.key === 'Enter') { e.preventDefault(); enterCelda(e.target); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const col = e.target.dataset.col, i = Number(e.target.dataset.i) + (e.key === 'ArrowDown' ? 1 : -1), s = selCelda(col, i);
-      if (s) { e.preventDefault(); s.focus(); s.select(); }
+      const s2 = s || (e.key === 'ArrowDown' && estado.fase === 'listo' ? $(col === 'x' ? 'inPendX' : 'inPendY') : null);
+      if (s2) { e.preventDefault(); s2.focus(); s2.select(); }
     }
   });
+  td.addEventListener('click', e => { const b = e.target.closest('button[data-del]'); if (b) eliminarFila(Number(b.dataset.del)); });
   td.addEventListener('input', e => e.target.classList.remove('mal'));
   td.addEventListener('change', e => {
     const inp = e.target; if (!inp.matches('input.celda') || inp.classList.contains('pend')) return;
@@ -1343,6 +1413,7 @@ function init() {
   // --- etapa 0 → 1: validar los datos y mostrar el diagnóstico de los tres modelos
   $('btnContinuar').addEventListener('click', () => {
     confirmarUltimaY();                                                                   // y escrita pero sin Enter
+    if (!confirmarNuevaFila()) return;                                                    // fila nueva escrita pero sin Enter
     if (estado.fase !== 'listo') return msg(estado.fase === 'x'
       ? 'Primero cierra la columna x (Enter sobre una celda vacía) y luego llena la columna y.'
       : `Faltan ${estado.colX.length - estado.colY.length} valor(es) de y.`, true);
