@@ -176,6 +176,33 @@ canvas{width:100%; height:380px; display:block}
 .dg-no{color:#ff9b94; height:240px; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 12px}
 .dg button{margin-top:auto}
 .dg button[disabled]{opacity:.45; cursor:not-allowed}
+/* tabla de ingreso: x e y con el mismo ancho */
+.tabla.datos{table-layout:fixed}
+.tabla.datos th,.tabla.datos td{padding:6px}
+.tabla.datos th:first-child{width:46px}
+.tabla.datos th.del{width:46px}
+.tabla.datos input.celda{min-width:0}
+button.vacio{width:100%; background:transparent; border:1px dashed #2b3b57; border-radius:8px; color:#5b6b85; text-align:right; padding:7px 10px; cursor:text}
+button.vacio:hover{border-color:var(--acento); color:var(--texto)}
+/* ---- Reproductor de audio de la explicación del método ---- */
+.audio{display:flex; align-items:center; gap:14px; margin:14px 0; padding:12px 16px; border:1px solid var(--borde,#30363d); border-radius:12px; background:rgba(88,166,255,.06)}
+.audio .play{flex:none; width:52px; height:52px; border-radius:50%; border:2px solid #58a6ff; background:#0d1117; color:#58a6ff; display:grid; place-items:center; padding:0; transition:transform .15s, background .15s}
+.audio .play:hover{background:#13233a; transform:scale(1.06)}
+.audio .play:focus-visible{outline:3px solid #58a6ff; outline-offset:3px}
+.audio .play svg{width:26px; height:26px; fill:currentColor}
+.audio .play .i-pausa{display:none}
+.audio.sonando .play .i-play{display:none}
+.audio.sonando .play .i-pausa{display:block}
+.audio.sonando .play{background:#58a6ff; color:#0d1117}
+.audio .info{flex:1; min-width:0}
+.audio .info b{display:block}
+.audio .info small{color:var(--suave,#8b949e)}
+.audio .barra{height:4px; border-radius:2px; background:#21262d; margin-top:8px; overflow:hidden}
+.audio .barra i{display:block; height:100%; width:0; background:#58a6ff; transition:width .3s}
+.audio .stop{background:transparent; border:1px solid #30363d; color:#8b949e; border-radius:8px; padding:6px 10px}
+.audio details{margin-top:6px}
+.audio details summary{cursor:pointer; color:var(--suave,#8b949e); font-size:.85em}
+.audio details p{margin:6px 0 0; font-size:.9em; line-height:1.5}
 </style>
 </head>
 <body>
@@ -205,14 +232,16 @@ canvas{width:100%; height:380px; display:block}
   <section class="card" id="secDatos">
     <h2><span class="num">1</span> Ingreso de datos</h2>
     <p class="lead">Escribe los datos <b>originales</b> (sin logaritmos). La tabla se llena <b>por columnas</b>: primero todos los valores de <b>x</b> (cada <b>Enter</b> baja a la fila siguiente)
-      y después los de <b>y</b>. Para cerrar la columna x, pulsa <b>Enter sobre una celda vacía</b> (o el botón «Terminé x»).
+      y después los de <b>y</b>. Para pasar a y, haz <b>clic (o toca) la columna y</b>; también sirve <b>Enter sobre una celda vacía</b>.
       Al continuar verás un <b>diagnóstico</b> con los tres modelos (lineal, potencial y exponencial) para elegir el más adecuado.</p>
+
+    <div id="audioHueco"></div>
 
     <details class="nota">
       <summary>🔬 Notación científica: cómo escribirla (recomendado)</summary>
-      <p>Usa la letra <b>e</b> como en una calculadora: <code>1,5e-3</code> = 1,5×10⁻³. También se aceptan
-         <code>1.5E-3</code>, <code>1,5×10^-3</code> y <code>1.5x10^-3</code>. Punto o coma decimal, ambos valen.</p>
-      <p>Probador: <input id="probNot" placeholder="ej: 2,5e-4" autocomplete="off"> <span id="probRes" class="c-n"></span></p>
+      <p>Escribe <code>1,5×10^-3</code> (el botón <b>×10ⁿ</b> inserta «×10^» por ti) y se mostrará como 1,5×10⁻³. También se entiende
+         <code>1.5x10^-3</code>. Si escribes decimales o enteros, se muestran tal como los escribiste.</p>
+      <p>Probador: <input id="probNot" placeholder="ej: 2,5×10^-4" autocomplete="off"> <span id="probRes" class="c-n"></span></p>
       <p style="margin:4px 0 0;color:var(--suave);font-size:.9rem">En modo <b>Automática</b>, los números se muestran en notación científica solo si |valor| &lt; 10⁻³ o ≥ 10⁶; el resto, en decimal.</p>
     </details>
 
@@ -222,6 +251,7 @@ canvas{width:100%; height:380px; display:block}
     <div class="acciones">
       <button class="pri" id="btnPasarY">Terminé x → pasar a la columna y ⏎</button>
       <button class="pri" id="btnContinuar">Continuar → ver el diagnóstico</button>
+      <button class="sec" id="btnPot" type="button" title="Insertar ×10^ en la celda">×10ⁿ</button>
       <button class="sec" id="btnDeshacer">↶ Deshacer último valor</button>
       <button class="sec" id="btnLimpiar">🧹 Limpiar tabla</button>
       <button class="sec" id="btnEditar" hidden>✎ Editar datos (reinicia los pasos)</button>
@@ -366,6 +396,7 @@ function parseNumero(txt) {
   if (txt == null) return null;
   let s = String(txt).trim().replace(/\s+/g, '').replace(/−/g, '-');
   if (!s) return null;
+  s = s.replace(/[×x*·]10([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/i, (_, n) => 'e' + n.replace('⁻', '-').replace('⁺', '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)));
   s = s.replace(/[×x*·]10\^?\(?([+-]?\d+)\)?/i, 'e$1');
   s = s.replace(',', '.');
   if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
@@ -462,7 +493,7 @@ function redondearConError(v, err, modo) {
   const errOk = err > 0 && isFinite(err);
   let m = null;                                                   // exponente del error ya redondeado a 1 cifra
   if (errOk) { const m0 = exp10(err), q0 = redondeoPar(err, -m0).q; m = q0 >= 10n ? m0 + 1 : m0; }
-  if (modo !== 'decimal' && errOk && m >= 1) sci = true;           // error ≥ 10 → científica
+  if (modo !== 'decimal' && errOk && (m >= 1 || m <= -4)) sci = true;   // error ≥ 10 o < 0,001 → científica
   const n = (sci && v !== 0) ? 3 * Math.ceil((errOk ? m : exp10(v)) / 3) : 0;
   const vs = n ? desplazar(v, -n) : v, es = n ? desplazar(err, -n) : err;
   if (!(es > 0) || !isFinite(es) || !isFinite(vs)) {          // ajuste perfecto: error nulo
@@ -583,7 +614,7 @@ function actualizarUI() {
   SECS.forEach((id, i) => { $(id).hidden = e < i; });
   $('btnContinuar').hidden = e !== 0; $('btnLimpiar').hidden = e !== 0;
   $('btnEditar').hidden = e === 0; $('btnCambiar').hidden = e < 2;
-  $('btnPasarY').hidden = !(e === 0 && estado.fase === 'x'); $('btnDeshacer').hidden = e !== 0;
+  $('btnPasarY').hidden = !(e === 0 && estado.fase === 'x'); $('btnDeshacer').hidden = e !== 0; $('btnPot').hidden = e !== 0;
   $('btnTablas').hidden = e !== 2;
   $('btnCol').hidden = !(e === 3 && estado.cols < nTab);
   $('btnReemp').hidden = !(e === 3 && estado.cols === nTab);
@@ -598,7 +629,89 @@ function actualizarUI() {
 
 /* Cambia de etapa (0 datos · 1 diagnóstico · 2 ecuaciones · 3 tablas · 4 reemplazo · 5 resultados).
    Al volver al diagnóstico se borra lo derivado del modelo; al volver a los datos, también el diagnóstico. */
+const AUDIO_PAUSA_MS = 1000;   // silencio entre párrafos (milisegundos)
+const AUDIO_METODO = [
+  'El método de mínimos cuadrados sirve para encontrar la recta que mejor representa un conjunto de datos experimentales.',
+  'Cuando medimos pares de datos de la variable X, que es la independiente, y de la variable Y, que es la dependiente, los puntos casi nunca caen exactamente sobre una recta, porque toda medición tiene errores.',
+  'Para cada punto se define su residuo, que es la distancia vertical entre el dato medido y la recta.',
+  'El método consiste en elegir, entre todas las rectas posibles, aquella que hace mínima la suma de los cuadrados de los residuos. Se elevan al cuadrado para que los positivos y los negativos no se cancelen.',
+  'De esa condición salen las fórmulas de la ordenada al origen A y de la pendiente B. Además se calculan sus errores y el coeficiente de correlación r.',
+  'Si los datos siguen una ley potencial o exponencial, primero se linealizan con logaritmos y después se aplica el mismo método.'
+];
+const audio = { i: 0, activo: false, voz: null, pausado: false, enHueco: false, timer: null };
+
+function reproductorHTML() {
+  const ok = 'speechSynthesis' in window;
+  return `<div class="audio" id="audioMetodo">
+    <button class="play" id="btnAudio" type="button" aria-label="Escuchar la explicación del método de mínimos cuadrados" ${ok ? '' : 'disabled'}>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="i-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+    <div class="info"><b>¿En qué consiste el método de mínimos cuadrados?</b>
+      <small id="audioEstado">${ok ? 'Pulsa el ícono para escuchar (≈ 1 min)' : 'Tu navegador no permite audio de voz'}</small>
+      <div class="barra"><i id="audioBarra"></i></div>
+      <details><summary>Ver el texto</summary>${AUDIO_METODO.map(t => '<p>' + t + '</p>').join('')}</details>
+    </div>
+    <button class="stop" id="btnAudioStop" type="button" aria-label="Detener el audio" hidden>■</button>
+  </div>`;
+}
+
+function elegirVoz() {
+  // Prefiere una voz en español latinoamericano; si no hay, cualquier voz en español
+  const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  const pref = ['es-MX', 'es-US', 'es-419', 'es-BO', 'es-ES'];
+  for (const l of pref) { const v = vs.find(v => v.lang.replace('_', '-').toLowerCase() === l.toLowerCase()); if (v) return v; }
+  return vs[0] || null;
+}
+
+function audioDetener(msg) {
+  if (!('speechSynthesis' in window)) return;
+  audio.activo = false; audio.i = 0; audio.pausado = false; audio.enHueco = false; clearTimeout(audio.timer); speechSynthesis.cancel();
+  const c = $('audioMetodo'); if (!c) return;
+  c.classList.remove('sonando'); $('btnAudioStop').hidden = true; $('audioBarra').style.width = '0';
+  $('audioEstado').textContent = msg || 'Pulsa el ícono para escuchar (≈ 1 min)';
+}
+
+function audioLeer() {
+  // Lee el bloque actual y, al terminar, encadena el siguiente (los bloques cortos evitan el corte que Chrome hace en textos largos)
+  if (!audio.activo) return;
+  if (audio.i >= AUDIO_METODO.length) return audioDetener('Terminó. Pulsa para escuchar de nuevo');
+  // en voz alta las letras se leen por su nombre; la coma que sigue a "variable ye" deja una pequeña pausa
+  const u = new SpeechSynthesisUtterance(AUDIO_METODO[audio.i].replace('variable X', 'variable equis').replace('variable Y', 'variable ye'));
+  u.lang = audio.voz ? audio.voz.lang : 'es-MX'; if (audio.voz) u.voice = audio.voz; u.rate = 0.95;
+  u.onend = () => {
+    if (!audio.activo) return;
+    audio.i++; $('audioBarra').style.width = (100 * audio.i / AUDIO_METODO.length) + '%';
+    if (audio.i >= AUDIO_METODO.length) return audioLeer();                       // fin
+    audio.enHueco = true;                                                          // silencio de fin de párrafo
+    audio.timer = setTimeout(() => { if (audio.pausado) return; audio.enHueco = false; audioLeer(); }, AUDIO_PAUSA_MS);   // en pausa, se espera a reanudar
+  };
+  u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') audioDetener('No se pudo reproducir el audio'); };
+  $('audioEstado').textContent = 'Parte ' + (audio.i + 1) + ' de ' + AUDIO_METODO.length;
+  speechSynthesis.speak(u);
+}
+
+function prepararAudio() {
+  if (!('speechSynthesis' in window)) return;
+  audio.activo = false; audio.i = 0; speechSynthesis.cancel();
+  audio.voz = elegirVoz();
+  speechSynthesis.onvoiceschanged = () => { audio.voz = elegirVoz(); };
+  $('btnAudio').onclick = () => {
+    const c = $('audioMetodo');
+    if (!audio.activo) { audio.activo = true; audio.pausado = false; c.classList.add('sonando'); $('btnAudioStop').hidden = false; audioLeer(); }   // iniciar
+    else if (!audio.pausado) {                                                                                                 // pausar (voz o silencio)
+      audio.pausado = true; if (speechSynthesis.speaking) speechSynthesis.pause(); c.classList.remove('sonando'); $('audioEstado').textContent = 'En pausa (parte ' + (audio.i + 1) + ' de ' + AUDIO_METODO.length + ')';
+    } else {                                                                                                                   // reanudar
+      audio.pausado = false; c.classList.add('sonando'); $('audioEstado').textContent = 'Parte ' + (audio.i + 1) + ' de ' + AUDIO_METODO.length;
+      if (audio.enHueco) { audio.enHueco = false; clearTimeout(audio.timer); audioLeer(); } else speechSynthesis.resume();
+    }
+  };
+  $('btnAudioStop').onclick = () => audioDetener();
+}
+window.addEventListener('pagehide', () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); });
+
 function irEtapa(n, scroll = true) {
+  audioDetener();   // al cambiar de etapa se corta el audio
   estado.etapa = n;
   if (n <= 1) {
     estado.u = 0; estado.escLog = false; cancelAnimationFrame(estado.raf); cancelAnimationFrame(estado.raf2);
@@ -663,7 +776,8 @@ function elegirModelo(k) {
    Los valores viven en estado.colX / estado.colY y la fase es 'x' → 'y' → 'listo'.
    ============================================================ */
 const norm = t => String(t).trim().replace(/\s+/g, '');                                 // texto tal como lo escribió el usuario (ceros finales incluidos)
-const strCelda = s => s.replace(/[.,]/, estado.sep);                                    // solo adapta el separador decimal elegido
+const strCelda = s => s.replace(/[.,]/, estado.sep)                                     // tal como se escribió; "e-3" o "×10^-3" se ven como ×10⁻³
+  .replace(/(?:[×xX*·]10\^?\(?|[eE])([+\-−]?\d+)\)?$/, (_, n) => '×10' + supTxt(n.replace('+', '').replace('−', '-')));
 const strHTML = s => strCelda(s).replace(/^-/, '−');                                    // igual, con signo menos tipográfico (tablas)
 /* Guarda en una celda registrada el valor y el texto editado (solo si cambió) */
 function guardarCelda(col, i, v, txt) {
@@ -677,7 +791,7 @@ function enfocarPend() { const p = $('inPend') || $('inPendX'); if (p) p.focus()
 function renderDatos(op = {}) {
   const edit = estado.etapa === 0;
   if (!edit) {    // después de la etapa 1 la tabla queda de solo lectura
-    let h = '<table class="tabla"><thead><tr><th>n</th><th class="c-y0">x</th><th class="c-y0">y</th></tr></thead><tbody>';
+    let h = '<table class="tabla datos"><thead><tr><th>n</th><th class="c-y0">x</th><th class="c-y0">y</th></tr></thead><tbody>';
     estado.datos.forEach((p, i) => { h += `<tr><td>${i + 1}</td><td class="c-y0">${strHTML(p.xs)}</td><td class="c-y0">${strHTML(p.ys)}</td></tr>`; });
     $('tablaDatos').innerHTML = h + '</tbody></table>'; $('guia').hidden = true; return;
   }
@@ -690,10 +804,10 @@ function renderDatos(op = {}) {
   const celda = (col, i, v) => `<input class="celda" data-col="${col}" data-i="${i}" value="${v}" autocomplete="off">`;
   const pend = (col, i) => `<input class="celda pend" id="inPend" data-col="${col}" data-i="${i}" placeholder="${col}  ⏎" autocomplete="off">`;
   const borrar = i => `<td class="del"><button class="x" data-del="${i}" title="Eliminar esta fila" aria-label="Eliminar la fila ${i + 1}">×</button></td>`;
-  let h = `<table class="tabla"><thead><tr><th>n</th><th class="c-y0 ${f === 'x' ? 'activa' : ''}">x</th><th class="c-y0 ${f === 'y' ? 'activa' : ''}">y</th><th></th></tr></thead><tbody>`;
+  let h = `<table class="tabla datos"><thead><tr><th>n</th><th class="c-y0 ${f === 'x' ? 'activa' : ''}">x</th><th class="c-y0 ${f === 'y' ? 'activa' : ''}">y</th><th class="del"></th></tr></thead><tbody>`;
   for (let i = 0; i < filas; i++) {
     const cx = i < X.length ? celda('x', i, strCelda(estado.colXs[i])) : pend('x', i);
-    const cy = i < Y.length ? celda('y', i, strCelda(estado.colYs[i])) : (f !== 'x' && i === Y.length) ? pend('y', i) : '<span class="vacio">·</span>';
+    const cy = i < Y.length ? celda('y', i, strCelda(estado.colYs[i])) : (f !== 'x' && i === Y.length) ? pend('y', i) : `<button type="button" class="vacio" data-ir-y tabindex="-1" aria-label="Escribir los valores de y">·</button>`;
     h += `<tr><td>${i + 1}</td><td>${cx}</td><td>${cy}</td>${i < X.length ? borrar(i) : '<td></td>'}</tr>`;
   }
   if (f === 'listo')   // tabla completa: siempre queda una fila vacía al final para añadir más datos (x ⏎ y ⏎)
@@ -705,7 +819,7 @@ function renderDatos(op = {}) {
   // guía contextual según la fase
   const g = $('guia'); g.hidden = false;
   g.innerHTML = f === 'x'
-    ? `Columna <b class="c-y0">x</b> · valores registrados: <b>${X.length}</b>. Escribe el siguiente y pulsa <b>Enter</b> para bajar.${X.length >= 3 ? ' Para terminar la columna: <b>Enter</b> sobre una celda vacía.' : ''}`
+    ? `Columna <b class="c-y0">x</b> · valores registrados: <b>${X.length}</b>. Escribe el siguiente y pulsa <b>Enter</b> para bajar. Para escribir <b>y</b>, haz clic o toca su columna.${X.length >= 3 ? ' Para terminar la columna: <b>Enter</b> sobre una celda vacía.' : ''}`
     : f === 'y'
       ? `Columna <b class="c-y0">y</b> · llevas <b>${Y.length}</b> de <b>${X.length}</b>. Escribe el valor de y de la fila ${Y.length + 1} y pulsa <b>Enter</b>.`
       : `Tabla completa: <b>${X.length}</b> puntos. Puedes <b>corregir</b> cualquier celda, <b>eliminar</b> una fila con <b>×</b> o <b>añadir</b> otra en la última fila (x ⏎ y ⏎); luego pulsa «Continuar».`;
@@ -716,12 +830,28 @@ function marcarMal(inp, texto) {
   inp.classList.add('mal'); inp.focus(); inp.select(); msg(texto, true);
   setTimeout(() => inp.classList.remove('mal'), 400);
 }
-const AYUDA_NUM = 'Valor no válido. Ejemplos: 12,5   0.003   1,5e-3   2.5x10^4';
+const AYUDA_NUM = 'Valor no válido. Ejemplos: 12,5   0.003   1,5×10^-3   2.5x10^4';
 
 function pasarAY() {
   if (estado.colX.length < 3) return msg('Registra al menos 3 valores de x antes de pasar a la columna y.', true);
   estado.fase = 'y'; msg(`Columna x cerrada (${estado.colX.length} valores). Ahora escribe los valores de y.`);
   renderDatos({ conservar: false }); enfocarPend();
+}
+
+/* Clic o toque en una celda vacía de y: va directo a la primera y pendiente */
+function irAY() {
+  if (estado.fase === 'x') {
+    const p = $('inPend'), t = p ? p.value.trim() : '';
+    if (t) {                                                      // x escrita sin Enter: se registra antes de pasar
+      const v = parseNumero(t);
+      if (v === null) return marcarMal(p, AYUDA_NUM);
+      estado.colX.push(v); estado.colXs.push(norm(t)); p.value = '';
+    }
+    if (!estado.colX.length) { msg('Escribe primero al menos un valor de x.', true); return enfocarPend(); }
+    estado.fase = 'y'; msg('Ahora escribe los valores de y.');
+    renderDatos({ conservar: false });
+  }
+  enfocarPend();
 }
 
 /* Enter dentro de una celda: registra (si es la pendiente) o valida y baja (si ya estaba registrada) */
@@ -1397,7 +1527,21 @@ function init() {
       if (s2) { e.preventDefault(); s2.focus(); s2.select(); }
     }
   });
-  td.addEventListener('click', e => { const b = e.target.closest('button[data-del]'); if (b) eliminarFila(Number(b.dataset.del)); });
+  td.addEventListener('click', e => {
+    if (e.target.closest('[data-ir-y]')) return irAY();
+    const b = e.target.closest('button[data-del]'); if (b) eliminarFila(Number(b.dataset.del));
+  });
+  // botón ×10ⁿ: inserta "×10^" en la última celda usada (los teclados de celular no lo tienen a mano)
+  let ultima = null;
+  td.addEventListener('focusin', e => { if (e.target.matches('input.celda')) ultima = e.target; });
+  $('btnPot').addEventListener('pointerdown', e => e.preventDefault());
+  $('btnPot').addEventListener('click', () => {
+    const el = (ultima && ultima.isConnected) ? ultima : $('inPend') || $('inPendX');
+    if (!el) return;
+    el.focus();
+    if (/[eE^]|[×x]10/.test(el.value)) return;
+    el.setRangeText('×10^', el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, 'end');
+  });
   td.addEventListener('input', e => e.target.classList.remove('mal'));
   td.addEventListener('change', e => {
     const inp = e.target; if (!inp.matches('input.celda') || inp.classList.contains('pend')) return;
@@ -1446,6 +1590,7 @@ function init() {
   // --- redibujar al cambiar el tamaño de la ventana
   let tm; window.addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(redibujarGraficos, 120); });
 
+  $('audioHueco').innerHTML = reproductorHTML(); prepararAudio();
   renderDatos(); actualizarUI(); enfocarPend();
 }
 init();
