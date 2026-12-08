@@ -225,6 +225,40 @@
   }
   #btn-cientifica-medicion, #btn-cientifica-error{ white-space:nowrap; color:var(--accent); border-color:var(--accent); font-weight:600; }
   .fila-valor-e input{ min-width:0; }
+  /* Tablas de exactitud Fluke (Paso 02) */
+  .tabla-fluke{ margin-top:0.9rem; font-size:13px; }
+  .tabla-fluke summary{ cursor:pointer; color:var(--accent); font-weight:600; padding:0.3rem 0; }
+  .tabla-fluke .tf-scroll{ overflow-x:auto; }
+  .tabla-fluke table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .tabla-fluke th, .tabla-fluke td{ border:1px solid var(--card-border); padding:0.3rem 0.45rem; text-align:left; vertical-align:middle; }
+  .tabla-fluke thead th{ background:var(--surface-2); color:var(--accent); }
+  .tabla-fluke tbody{ border-top:2px solid var(--accent); }
+  .tabla-fluke td.n{ font-family:var(--font-mono); white-space:nowrap; }
+  .tabla-fluke td.f{ font-weight:600; }
+  .tabla-fluke sup{ color:var(--accent); }
+  .tabla-fluke .tf-notas{ margin-top:0.5rem; color:var(--ink-soft); }
+
+  /* Reproductor de audio (modelo: ajuste_minimos_cuadrados_universal_audio.html) */
+  .audio{ display:flex; align-items:center; gap:14px; margin:14px 0; padding:12px 16px; border:1px solid var(--card-border); border-radius:12px; background:rgba(95,203,147,.06); text-align:left; }
+  .audio .play{ flex:none; width:52px; height:52px; border-radius:50%; border:2px solid var(--accent); background:var(--surface-2); color:var(--accent); display:grid; place-items:center; padding:0; transition:transform .15s, background .15s; }
+  .audio .play:hover{ background:var(--accent-soft); transform:scale(1.06); }
+  .audio .play:focus-visible{ outline:3px solid var(--accent); outline-offset:3px; }
+  .audio .play svg{ width:26px; height:26px; fill:currentColor; }
+  .audio .play .i-pausa, .audio.sonando .play .i-play{ display:none; }
+  .audio.sonando .play .i-pausa{ display:block; }
+  .audio.sonando .play{ background:var(--accent); color:var(--surface-2); }
+  .audio .info{ flex:1; min-width:0; font-size:14px; }
+  .audio .info b{ display:block; }
+  .audio .info small{ color:var(--ink-soft); }
+  .audio .barra{ height:4px; border-radius:2px; background:var(--card-border); margin-top:8px; overflow:hidden; }
+  .audio .barra i{ display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .audio .stop{ background:transparent; color:var(--ink-soft); padding:6px 10px; }
+  .audio .stop[hidden]{ display:none; }
+  .audio details{ margin-top:6px; }
+  .audio details summary{ cursor:pointer; color:var(--ink-soft); font-size:.85em; }
+  .audio details p{ margin:6px 0 0; font-size:.9em; line-height:1.5; }
+  select{ width:100%; padding:0.55rem 0.7rem; background:var(--surface-2); color:var(--ink); border:1px solid var(--card-border); border-radius:4px; font:14px var(--font-sans); }
+  .pasos-fluke{ margin-top:1rem; text-align:left; font-family:var(--font-mono); font-size:12.5px; line-height:1.8; }
 </style>
 </head>
 <body>
@@ -249,6 +283,174 @@
       </div>
     </div>
     <div class="campo">
+      <label class="campo-label" for="modo-e">¿Cómo se determina el error?</label>
+      <select id="modo-e">
+        <option value="manual">Manual (escribo el error absoluto)</option>
+        <option value="fluke">Tabla de exactitud — Fluke</option>
+      </select>
+    </div>
+    <div id="bloque-fluke" class="oculto">
+      <div class="campo">
+        <label class="campo-label" for="fluke-modelo">Modelo de multímetro</label>
+        <select id="fluke-modelo"><option value="F117">Fluke 117</option><option value="F111">Fluke 111</option></select>
+      </div>
+      <div class="campo">
+        <label class="campo-label" for="fluke-funcion">Función del multímetro</label>
+        <select id="fluke-funcion"></select>
+      </div>
+      <div class="campo oculto" id="fluke-campo-banda">
+        <label class="campo-label" for="fluke-banda">Banda de frecuencia</label>
+        <select id="fluke-banda"></select>
+      </div>
+      <div class="campo">
+        <label class="campo-label" for="fluke-unidad">Unidad en que escribiste la medición</label>
+        <select id="fluke-unidad"></select>
+      </div>
+      <details class="tabla-fluke" open>
+        <summary>Tabla de exactitud del modelo elegido</summary>
+        <div data-tabla="F117">
+          <div class="tf-scroll">
+      <table>
+        <thead><tr><th>Función</th><th>Rango</th><th>Resolución</th><th>Exactitud ± (% lectura + cuentas)</th></tr></thead>
+        <tbody>
+          <tr><td class="f">Milivoltios DC</td><td class="n">600.0 mV</td><td class="n">0.1 mV</td><td class="n">0.5 % + 2</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="3">Voltios DC</td><td class="n">6.000 V</td><td class="n">0.001 V</td><td class="n" rowspan="3">0.5 % + 2</td></tr>
+          <tr><td class="n">60.00 V</td><td class="n">0.01 V</td></tr>
+          <tr><td class="n">600.0 V</td><td class="n">0.1 V</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Auto-V LoZ True-rms<sup>1</sup></td><td class="n">600.0 V</td><td class="n">0.1 V</td><td class="n">DC, 45 a 500 Hz: 2.0 % + 3<br>500 Hz a 1 kHz: 4.0 % + 3</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Milivoltios AC True-rms<sup>1</sup></td><td class="n">600.0 mV</td><td class="n">0.1 mV</td><td class="n">45 a 500 Hz: 1.0 % + 3<br>500 Hz a 1 kHz: 2.0 % + 3</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="3">Voltios AC True-rms<sup>1</sup></td><td class="n">6.000 V</td><td class="n">0.001 V</td><td class="n" rowspan="3">45 a 500 Hz: 1.0 % + 3<br>500 Hz a 1 kHz: 2.0 % + 3</td></tr>
+          <tr><td class="n">60.00 V</td><td class="n">0.01 V</td></tr>
+          <tr><td class="n">600.0 V</td><td class="n">0.1 V</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Continuidad</td><td class="n">600 Ω</td><td class="n">1 Ω</td><td>El zumbador se activa con &lt; 20 Ω y se apaga con &gt; 250 Ω; detecta circuitos abiertos o cortocircuitos de 500 µs o más.</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="6">Resistencia (ohmios)</td><td class="n">600.0 Ω</td><td class="n">0.1 Ω</td><td class="n">0.9 % + 2</td></tr>
+          <tr><td class="n">6.000 kΩ</td><td class="n">0.001 kΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">60.00 kΩ</td><td class="n">0.01 kΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">600.0 kΩ</td><td class="n">0.1 kΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">6.000 MΩ</td><td class="n">0.001 MΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">40.00 MΩ</td><td class="n">0.01 MΩ</td><td class="n">5 % + 2</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Prueba de diodo</td><td class="n">2.000 V</td><td class="n">0.001 V</td><td class="n">0.9 % + 2</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="4">Capacitancia</td><td class="n">1000 nF</td><td class="n">1 nF</td><td class="n">1.9 % + 2</td></tr>
+          <tr><td class="n">10.00 µF</td><td class="n">0.01 µF</td><td class="n">1.9 % + 2</td></tr>
+          <tr><td class="n">100.0 µF</td><td class="n">0.1 µF</td><td class="n">1.9 % + 2</td></tr>
+          <tr><td class="n">9999 µF</td><td class="n">1 µF</td><td class="n">100 µF a 1000 µF: 1.9 % + 2<br>&gt; 1000 µF: 5 % + 20</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Capacitancia Lo-Z (opción de encendido)</td><td class="n" colspan="2">1 nF a 500 µF</td><td class="n">10 % + 2 (típico)</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="2">Amperios AC True-rms<sup>1</sup> (45 a 500 Hz)</td><td class="n">6.000 A</td><td class="n">0.001 A</td><td class="n" rowspan="2">1.5 % + 3</td></tr>
+          <tr><td class="n">10.00 A<sup>3</sup></td><td class="n">0.01 A</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="2">Amperios DC</td><td class="n">6.000 A</td><td class="n">0.001 A</td><td class="n" rowspan="2">1.0 % + 3</td></tr>
+          <tr><td class="n">10.00 A<sup>3</sup></td><td class="n">0.01 A</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="4">Frecuencia, Hz<sup>2</sup> (entrada V o A)</td><td class="n">99.99 Hz</td><td class="n">0.01 Hz</td><td class="n" rowspan="4">0.1 % + 2</td></tr>
+          <tr><td class="n">999.9 Hz</td><td class="n">0.1 Hz</td></tr>
+          <tr><td class="n">9.999 kHz</td><td class="n">0.001 kHz</td></tr>
+          <tr><td class="n">50.00 kHz</td><td class="n">0.01 kHz</td></tr>
+        </tbody>
+      </table>
+          </div>
+          <details class="tf-notas"><summary>Notas y condiciones del Fluke 117</summary>
+      <ol>
+        <li>Todos los rangos AC, excepto Auto-V LoZ, están especificados del 1 % al 100 % del rango. Auto-V LoZ está especificado desde 0.0 V. Como las entradas por debajo del 1 % del rango no están especificadas, es normal que este y otros medidores True-rms muestren lecturas distintas de cero con las puntas desconectadas del circuito o unidas entre sí. En voltios, factor de cresta ≤ 3 hasta 4000 cuentas, que disminuye linealmente a 1.5 a fondo de escala. En amperios, factor de cresta ≤ 3. Voltios AC tiene acoplamiento en AC; Auto-V LoZ, milivoltios AC y amperios AC tienen acoplamiento en DC.</li>
+        <li>La frecuencia en voltios AC tiene acoplamiento en AC y está especificada de 5 Hz a 50 kHz. La frecuencia en amperios AC tiene acoplamiento en DC y está especificada de 45 Hz a 5 kHz.</li>
+        <li>Por encima de 10 A no está especificado. Se admiten 20 A durante 30 segundos como máximo, con 10 minutos de descanso como mínimo.</li>
+      </ol>
+      <p><b>Condiciones:</b> exactitud válida durante 1 año después de la calibración, entre 18 °C y 28 °C, con humedad relativa de 0 % a 90 %. Fuera de esa temperatura se suma 0.1 × (exactitud especificada) por cada °C.</p>
+      <p><b>Fuente:</b> Fluke 114, 115 and 117, Users Manual (en inglés), Table 1, páginas 19 a 22.</p>
+          </details>
+        </div>
+        <div data-tabla="F111" hidden>
+          <div class="tf-scroll">
+      <table>
+        <thead><tr><th>Función</th><th>Rango</th><th>Resolución</th><th>Exactitud ± (% lectura + cuentas)</th></tr></thead>
+        <tbody>
+          <tr><td class="f" rowspan="4">Voltios AC True-rms<sup>1,2,3</sup> (50 a 500 Hz)</td><td class="n">6000 mV<sup>4</sup></td><td class="n">1 mV</td><td class="n" rowspan="4">1.0 % + 3</td></tr>
+          <tr><td class="n">6.000 V</td><td class="n">0.001 V</td></tr>
+          <tr><td class="n">60.00 V</td><td class="n">0.01 V</td></tr>
+          <tr><td class="n">600.0 V</td><td class="n">0.1 V</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="4">Voltios DC</td><td class="n">6000 mV<sup>4</sup></td><td class="n">1 mV</td><td class="n" rowspan="4">0.7 % + 2</td></tr>
+          <tr><td class="n">6.000 V</td><td class="n">0.001 V</td></tr>
+          <tr><td class="n">60.00 V</td><td class="n">0.01 V</td></tr>
+          <tr><td class="n">600.0 V</td><td class="n">0.1 V</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Continuidad</td><td class="n">600 Ω</td><td class="n">1 Ω</td><td>Zumbador activado garantizado con &lt; 20 Ω y apagado garantizado con &gt; 250 Ω; detecta circuitos abiertos o cortocircuitos de 250 µs o más.</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="6">Resistencia (ohmios)</td><td class="n">600.0 Ω</td><td class="n">0.1 Ω</td><td class="n">0.9 % + 2</td></tr>
+          <tr><td class="n">6.000 kΩ</td><td class="n">0.001 kΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">60.00 kΩ</td><td class="n">0.01 kΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">600.0 kΩ</td><td class="n">0.1 kΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">6.000 MΩ</td><td class="n">0.001 MΩ</td><td class="n">0.9 % + 1</td></tr>
+          <tr><td class="n">40.00 MΩ</td><td class="n">0.01 MΩ</td><td class="n">1.5 % + 3</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Prueba de diodo</td><td class="n">2.200 V</td><td class="n">0.001 V</td><td class="n">0.9 % + 2</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="4">Capacitancia<sup>5</sup></td><td class="n">1000 nF</td><td class="n">1 nF</td><td class="n">1.9 % + 2</td></tr>
+          <tr><td class="n">10.00 µF</td><td class="n">0.01 µF</td><td class="n">1.9 % + 2</td></tr>
+          <tr><td class="n">100.0 µF</td><td class="n">0.1 µF</td><td class="n">1.9 % + 2</td></tr>
+          <tr><td class="n">10000 µF</td><td class="n">1 µF</td><td class="n">100 µF a 1000 µF: 1.9 % + 2<br>&gt; 1000 µF: 10 % + 90 (típico)</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f">Amperios AC True-rms<sup>6,8</sup> (50 a 500 Hz)</td><td class="n">10.00 A</td><td class="n">0.01 A</td><td class="n">1.5 % + 3</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="2">Amperios DC<sup>8</sup></td><td class="n">6.000 A</td><td class="n">0.001 A</td><td class="n" rowspan="2">1.0 % + 3</td></tr>
+          <tr><td class="n">10.00 A</td><td class="n">0.01 A</td></tr>
+        </tbody>
+        <tbody>
+          <tr><td class="f" rowspan="4">Frecuencia, Hz<sup>7</sup> (entrada V o A)</td><td class="n">99.99 Hz</td><td class="n">0.01 Hz</td><td class="n" rowspan="4">0.1 % + 2</td></tr>
+          <tr><td class="n">999.9 Hz</td><td class="n">0.1 Hz</td></tr>
+          <tr><td class="n">9.999 kHz</td><td class="n">0.001 kHz</td></tr>
+          <tr><td class="n">50.00 kHz</td><td class="n">0.01 kHz</td></tr>
+        </tbody>
+      </table>
+          </div>
+          <details class="tf-notas"><summary>Notas y condiciones del Fluke 111</summary>
+      <ol>
+        <li>Todos los rangos de voltaje AC están especificados del 5 % al 100 % del rango. Como las entradas por debajo del 5 % del rango no están especificadas, es normal que este y otros medidores True RMS muestren lecturas distintas de cero con las puntas desconectadas del circuito o unidas entre sí.</li>
+        <li>Factor de cresta ≤ 3 a fondo de escala hasta 300 V, que disminuye linealmente a ≤ 1.5 a 600 V.</li>
+        <li>Para formas de onda no sinusoidales, añada −(2 % de la lectura + 2 % del fondo de escala), valor típico, para factores de cresta de hasta 3.</li>
+        <li>Al rango de 6000 mV solo se puede entrar en el modo de rango manual.</li>
+        <li>Para capacitores de película.</li>
+        <li>Factor de cresta ≤ 3. La corriente AC no está especificada por debajo de 3 A. Es normal que este y otros medidores True RMS muestren lecturas distintas de cero con las puntas desconectadas del circuito o unidas entre sí.</li>
+        <li>La frecuencia está especificada de 5 Hz a 50 kHz en voltios y de 50 Hz a 5 kHz en amperios.</li>
+        <li>Caída de tensión en la entrada de amperios (típica): entrada de 400 mA, 2 mV/mA; entrada de 10 A, 37 mV/A.</li>
+      </ol>
+      <p>En amperios, 10.00 A es el máximo continuo; se admiten 20 A durante 30 segundos como máximo.</p>
+      <p><b>MIN MAX AVG:</b> la exactitud es la de la función medida ± 12 dígitos para cambios de más de 275 ms de duración (± 40 dígitos en AC).</p>
+      <p><b>Condiciones:</b> exactitud válida durante 1 año después de la calibración, entre 18 °C y 28 °C, con humedad relativa de 0 % a 95 %. Fuera de esa temperatura se suma 0.1 × (exactitud especificada) por cada °C.</p>
+      <p><b>Fuente:</b> Fluke Models 110, 111 &amp; 112, Users Manual (en inglés), Specifications, páginas 12 a 14.</p>
+          </details>
+        </div>
+      </details>
+    </div>
+    <div class="campo" id="campo-error">
       <label class="campo-label" for="error">Error absoluto</label>
       <div class="fila-valor-e">
         <input type="text" id="error" inputmode="decimal" enterkeyhint="done" placeholder="ej. 310000" />
@@ -273,6 +475,7 @@
       <div class="r-valor compacta" id="r-compacta">—</div>
     </div>
     <div class="r-detalle" id="r-detalle"></div>
+    <div class="pasos-fluke oculto" id="pasos-fluke"></div>
   </section>
   <footer class="pie">Resultado de una medición (V ± E) · UMSS</footer>
 </div>
@@ -405,20 +608,251 @@
   btnCientificaMedicion.addEventListener('click', () => insertarPotencia(inputMedicion));
   btnCientificaError.addEventListener('click', () => insertarPotencia(inputError));
 
+  const FLUKE_MODELOS = {
+    F117: { nombre: 'Fluke 117', funciones: {
+      DC_V: { nombre:'Voltímetro DC', unidad:'V',
+        rangos:[
+          {max:0.6, res:0.0001, pct:0.5, counts:2, label:'600.0 mV'},
+          {max:6.000, res:0.001, pct:0.5, counts:2, label:'6.000 V'},
+          {max:60.00, res:0.01, pct:0.5, counts:2, label:'60.00 V'},
+          {max:600.0, res:0.1, pct:0.5, counts:2, label:'600.0 V'}
+        ]},
+      AC_V: { nombre:'Voltímetro AC True-rms', unidad:'V', acCaveatPct:0.01,
+        rangos:[
+          {max:0.6, res:0.0001, label:'600.0 mV'},
+          {max:6.000, res:0.001, label:'6.000 V'},
+          {max:60.00, res:0.01, label:'60.00 V'},
+          {max:600.0, res:0.1, label:'600.0 V'}
+        ],
+        bandas:[
+          {key:'b1', label:'45 Hz a 500 Hz', pct:1.0, counts:3},
+          {key:'b2', label:'500 Hz a 1 kHz', pct:2.0, counts:3}
+        ]},
+      LOZ_V: { nombre:'Auto-V LoZ True-rms', unidad:'V',
+        rangos:[{max:600.0, res:0.1, label:'600.0 V'}],
+        bandas:[
+          {key:'b1', label:'DC o 45 Hz a 500 Hz', pct:2.0, counts:3},
+          {key:'b2', label:'500 Hz a 1 kHz', pct:4.0, counts:3}
+        ]},
+      OHM: { nombre:'Óhmetro', unidad:'Ω',
+        rangos:[
+          {max:600.0, res:0.1, pct:0.9, counts:2, label:'600.0 Ω'},
+          {max:6000, res:1, pct:0.9, counts:1, label:'6.000 kΩ'},
+          {max:60000, res:10, pct:0.9, counts:1, label:'60.00 kΩ'},
+          {max:600000, res:100, pct:0.9, counts:1, label:'600.0 kΩ'},
+          {max:6000000, res:1000, pct:0.9, counts:1, label:'6.000 MΩ'},
+          {max:40000000, res:10000, pct:5, counts:2, label:'40.00 MΩ'}
+        ]},
+      DIODE: { nombre:'Prueba de diodo', unidad:'V',
+        rangos:[{max:2.000, res:0.001, pct:0.9, counts:2, label:'2.000 V'}]},
+      CAP: { nombre:'Capacímetro', unidad:'µF',
+        rangos:[
+          {max:1, res:0.001, pct:1.9, counts:2, label:'1000 nF'},
+          {max:10.00, res:0.01, pct:1.9, counts:2, label:'10.00 µF'},
+          {max:100.0, res:0.1, pct:1.9, counts:2, label:'100.0 µF'},
+          {max:1000, res:1, pct:1.9, counts:2, label:'9999 µF (100–1000 µF)'},
+          {max:9999, res:1, pct:5, counts:20, label:'9999 µF (>1000 µF)'}
+        ]},
+      LOZ_CAP: { nombre:'Capacímetro Lo-Z (power-up option)', unidad:'µF', tipico:true,
+        rangos:[
+          {max:1, res:0.001, pct:10, counts:2, label:'1000 nF'},
+          {max:10.00, res:0.01, pct:10, counts:2, label:'10.00 µF'},
+          {max:100.0, res:0.1, pct:10, counts:2, label:'100.0 µF'},
+          {max:500, res:1, pct:10, counts:2, label:'500 µF'}
+        ]},
+      AC_A: { nombre:'Amperímetro AC True-rms', unidad:'A', acCaveatPct:0.01,
+        rangos:[
+          {max:6.000, res:0.001, pct:1.5, counts:3, label:'6.000 A'},
+          {max:10.00, res:0.01, pct:1.5, counts:3, label:'10.00 A'}
+        ]},
+      DC_A: { nombre:'Amperímetro DC', unidad:'A',
+        rangos:[
+          {max:6.000, res:0.001, pct:1.0, counts:3, label:'6.000 A'},
+          {max:10.00, res:0.01, pct:1.0, counts:3, label:'10.00 A'}
+        ]},
+      HZ: { nombre:'Frecuencímetro', unidad:'Hz',
+        rangos:[
+          {max:99.99, res:0.01, pct:0.1, counts:2, label:'99.99 Hz'},
+          {max:999.9, res:0.1, pct:0.1, counts:2, label:'999.9 Hz'},
+          {max:9999, res:1, pct:0.1, counts:2, label:'9.999 kHz'},
+          {max:50000, res:10, pct:0.1, counts:2, label:'50.00 kHz'}
+        ]}
+    }},
+    F111: { nombre: 'Fluke 111', funciones: {
+      DC_V: { nombre:'Voltímetro DC', unidad:'V',
+        rangos:[
+          {max:6.000, res:0.001, pct:0.7, counts:2, label:'6.000 V'},
+          {max:60.00, res:0.01, pct:0.7, counts:2, label:'60.00 V'},
+          {max:600.0, res:0.1, pct:0.7, counts:2, label:'600.0 V'}
+        ]},
+      AC_V: { nombre:'Voltímetro AC True-rms', unidad:'V', acCaveatPct:0.05,
+        rangos:[
+          {max:6.000, res:0.001, pct:1.0, counts:3, label:'6.000 V'},
+          {max:60.00, res:0.01, pct:1.0, counts:3, label:'60.00 V'},
+          {max:600.0, res:0.1, pct:1.0, counts:3, label:'600.0 V'}
+        ]},
+      OHM: { nombre:'Óhmetro', unidad:'Ω',
+        rangos:[
+          {max:600.0, res:0.1, pct:0.9, counts:2, label:'600.0 Ω'},
+          {max:6000, res:1, pct:0.9, counts:1, label:'6.000 kΩ'},
+          {max:60000, res:10, pct:0.9, counts:1, label:'60.00 kΩ'},
+          {max:600000, res:100, pct:0.9, counts:1, label:'600.0 kΩ'},
+          {max:6000000, res:1000, pct:0.9, counts:1, label:'6.000 MΩ'},
+          {max:40000000, res:10000, pct:1.5, counts:3, label:'40.00 MΩ'}
+        ]},
+      DIODE: { nombre:'Prueba de diodo', unidad:'V',
+        rangos:[{max:2.200, res:0.001, pct:0.9, counts:2, label:'2.200 V'}]},
+      CAP: { nombre:'Capacímetro', unidad:'µF',
+        rangos:[
+          {max:1, res:0.001, pct:1.9, counts:2, label:'1000 nF'},
+          {max:10.00, res:0.01, pct:1.9, counts:2, label:'10.00 µF'},
+          {max:100.0, res:0.1, pct:1.9, counts:2, label:'100.0 µF'},
+          {max:1000, res:1, pct:1.9, counts:2, label:'10000 µF (100–1000 µF)'},
+          {max:10000, res:1, pct:10, counts:90, label:'10000 µF (>1000 µF, típico)'}
+        ]},
+      AC_A: { nombre:'Amperímetro AC True-rms', unidad:'A', acCaveatAbsoluto:3,
+        rangos:[{max:10.00, res:0.01, pct:1.5, counts:3, label:'10.00 A'}]},
+      DC_A: { nombre:'Amperímetro DC', unidad:'A',
+        rangos:[
+          {max:6.000, res:0.001, pct:1.0, counts:3, label:'6.000 A'},
+          {max:10.00, res:0.01, pct:1.0, counts:3, label:'10.00 A'}
+        ]},
+      HZ: { nombre:'Frecuencímetro', unidad:'Hz',
+        rangos:[
+          {max:99.99, res:0.01, pct:0.1, counts:2, label:'99.99 Hz'},
+          {max:999.9, res:0.1, pct:0.1, counts:2, label:'999.9 Hz'},
+          {max:9999, res:1, pct:0.1, counts:2, label:'9.999 kHz'},
+          {max:50000, res:10, pct:0.1, counts:2, label:'50.00 kHz'}
+        ]}
+    }}
+  };
+
+  // Unidades seleccionables por función, con el factor que convierte el
+  // valor escrito (Paso 01) a la unidad base de la tabla anterior.
+  const FLUKE_UNIDADES = {
+    'V': [{label:'mV', factor:0.001}, {label:'V', factor:1, base:true}],
+    'Ω': [{label:'Ω', factor:1, base:true}, {label:'kΩ', factor:1000}, {label:'MΩ', factor:1000000}],
+    'A': [{label:'mA', factor:0.001}, {label:'A', factor:1, base:true}],
+    'µF': [{label:'pF', factor:0.000001}, {label:'nF', factor:0.001}, {label:'µF', factor:1, base:true}],
+    'Hz': [{label:'Hz', factor:1, base:true}, {label:'kHz', factor:1000}]
+  };
+
+  // Busca el rango que corresponde a "valor" (ya en la unidad base) y
+  // devuelve el error instrumental CRUDO (sin redondear) según la fórmula
+  // ± (% de la lectura + cuentas), junto con los datos de trazabilidad
+  // (rango detectado, resolución, fórmula, aviso de rango mínimo).
+  function calcularPInstrumentalCrudo(modeloKey, funcKey, valor, bandaKey){
+    const cfg = FLUKE_MODELOS[modeloKey].funciones[funcKey];
+    const absVal = Math.abs(valor);
+    const eps = 1e-9;
+    let rango = null;
+    for (const r of cfg.rangos){
+      if (absVal <= r.max + eps){ rango = r; break; }
+    }
+    if (!rango){
+      const maxLabel = cfg.rangos[cfg.rangos.length - 1].label;
+      return { error: `La media de la serie supera el rango máximo especificado para ${cfg.nombre} en ${FLUKE_MODELOS[modeloKey].nombre} (${maxLabel}).` };
+    }
+    let pct, counts;
+    if (cfg.bandas){
+      const banda = cfg.bandas.find(b => b.key === bandaKey);
+      if (!banda) return { error: 'Selecciona la banda de frecuencia.' };
+      pct = banda.pct; counts = banda.counts;
+    } else {
+      pct = rango.pct; counts = rango.counts;
+    }
+    const pCrudo = (pct / 100) * absVal + counts * rango.res;
+    let caveat = null;
+    if (cfg.acCaveatPct && absVal < cfg.acCaveatPct * rango.max - eps){
+      caveat = `La media está por debajo del ${(cfg.acCaveatPct * 100).toFixed(0)} % del rango: el fabricante no garantiza la exactitud en esta zona.`;
+    } else if (cfg.acCaveatAbsoluto && absVal < cfg.acCaveatAbsoluto - eps){
+      caveat = `La media está por debajo de ${cfg.acCaveatAbsoluto} ${cfg.unidad}: el fabricante no especifica la exactitud en esta zona.`;
+    }
+    return { pCrudo, rangoLabel: rango.label, resolucion: rango.res, pct, counts, caveat, tipico: !!cfg.tipico };
+  }
+
+  const selModo = document.getElementById('modo-e');
+  const selModelo = document.getElementById('fluke-modelo');
+  const selFuncion = document.getElementById('fluke-funcion');
+  const selBanda = document.getElementById('fluke-banda');
+  const selUnidad = document.getElementById('fluke-unidad');
+  const pasosFluke = document.getElementById('pasos-fluke');
+  const configFluke = () => FLUKE_MODELOS[selModelo.value].funciones[selFuncion.value];
+
+  function actualizarUnidades(){
+    const cfg = configFluke();
+    document.getElementById('fluke-campo-banda').classList.toggle('oculto', !cfg.bandas);
+    selBanda.innerHTML = (cfg.bandas || []).map(b => `<option value="${b.key}">${b.label}</option>`).join('');
+    const unidades = FLUKE_UNIDADES[cfg.unidad];
+    selUnidad.innerHTML = unidades.map(u => `<option value="${u.label}">${u.label}</option>`).join('');
+    selUnidad.value = (unidades.find(u => u.base) || unidades[0]).label;
+  }
+  function actualizarModelo(){
+    const funciones = FLUKE_MODELOS[selModelo.value].funciones;
+    const previa = selFuncion.value;
+    selFuncion.innerHTML = Object.keys(funciones).map(k => `<option value="${k}">${funciones[k].nombre}</option>`).join('');
+    if (funciones[previa]) selFuncion.value = previa;
+    document.querySelectorAll('[data-tabla]').forEach((t) => { t.hidden = t.dataset.tabla !== selModelo.value; });
+    actualizarUnidades();
+  }
+  const ocultarResultado = () => {
+    panelResultado.classList.add('oculto');
+    msgError.classList.remove('error');
+    msgError.textContent = '';
+  };
+  selModelo.addEventListener('change', actualizarModelo);
+  selFuncion.addEventListener('change', actualizarUnidades);
+  selModo.addEventListener('change', () => {
+    const fluke = selModo.value === 'fluke';
+    document.getElementById('bloque-fluke').classList.toggle('oculto', !fluke);
+    document.getElementById('campo-error').classList.toggle('oculto', fluke);
+  });
+  [selModo, selModelo, selFuncion, selBanda, selUnidad].forEach(el => el.addEventListener('change', ocultarResultado));
+  actualizarModelo();
+
   function calcular(){
     msgError.classList.remove('error');
     msgError.textContent = '';
 
     const medicionRaw = normalizar(inputMedicion.value);
-    const errorRaw = normalizar(inputError.value);
-    const medicion = Number(medicionRaw);
-    const error = Number(errorRaw);
+    let errorRaw = normalizar(inputError.value);
+    let medicion = Number(medicionRaw);
+    let error = Number(errorRaw);
+    const conFluke = selModo.value === 'fluke';
+    let unidad = '';
+    let aviso = '';
+    pasosFluke.classList.add('oculto');
 
     if (medicionRaw === '' || Number.isNaN(medicion)){
       msgError.textContent = 'Ingrese un valor numérico válido para la medición.';
       msgError.classList.add('error');
       panelResultado.classList.add('oculto');
       return;
+    }
+    if (conFluke){
+      const cfg = configFluke();
+      const factor = FLUKE_UNIDADES[cfg.unidad].find(u => u.label === selUnidad.value).factor;
+      medicion = Number((medicion * factor).toPrecision(12));
+      const r = calcularPInstrumentalCrudo(selModelo.value, selFuncion.value, medicion, selBanda.value);
+      if (r.error){
+        msgError.textContent = r.error.replace('La media de la serie', 'La medición');
+        msgError.classList.add('error');
+        panelResultado.classList.add('oculto');
+        return;
+      }
+      error = r.pCrudo;
+      errorRaw = String(error);
+      unidad = ` (${cfg.unidad})`;
+      aviso = (r.caveat || '').replace('La media', 'La medición');
+      const num = (x) => conComa(String(Number(x.toPrecision(7))));
+      const u = cfg.unidad;
+      pasosFluke.innerHTML =
+        `<b>Error instrumental — ${FLUKE_MODELOS[selModelo.value].nombre}, paso a paso</b><br>` +
+        `1) Rango ${r.rangoLabel}: resolución = ${num(r.resolucion)} ${u}; exactitud = ± (${conComa(String(r.pct))} % + ${r.counts} cuentas)${r.tipico ? ' (valor típico)' : ''}<br>` +
+        `2) Porcentaje de la lectura: (${conComa(String(r.pct))} / 100) × ${num(Math.abs(medicion))} = ${num(r.pct / 100 * Math.abs(medicion))} ${u}<br>` +
+        `3) Cuentas: ${r.counts} × ${num(r.resolucion)} = ${num(r.counts * r.resolucion)} ${u}<br>` +
+        `4) Suma: e_i = ${num(r.pCrudo)} ${u}`;
+      pasosFluke.classList.remove('oculto');
     }
     if (errorRaw === '' || Number.isNaN(error)){
       msgError.textContent = 'Ingrese un valor numérico válido para el error absoluto.';
@@ -450,8 +884,16 @@
     }
 
     const sufijo = comp.exponente !== 0 ? ` ×10${superindice(comp.exponente)}` : '';
-    rCompacta.textContent = `(${conComa(textoMedicion)} ± ${conComa(textoError)})${sufijo}${porcentual}`;
-    rDetalle.textContent = `error a 1 cifra significativa · error relativo a 2 cifras significativas · medición original: ${tecleado(inputMedicion.value)} · error original: ${tecleado(inputError.value)}`;
+    rCompacta.textContent = `(${conComa(textoMedicion)} ± ${conComa(textoError)})${sufijo}${unidad}${porcentual}`;
+    if (conFluke){
+      const u = unidad.slice(2, -1);
+      pasosFluke.insertAdjacentHTML('beforeend',
+        `<br>5) Redondeo del error a 1 cifra significativa (redondeo bancario): e_i = ${conComa(String(Number(error.toPrecision(7))))} ${u} → ${conComa(textoError)}${sufijo} ${u}` +
+        `<br>La medición se redondea en la misma posición decimal que el error.` +
+        `<br><b>Resultado final: ${rCompacta.textContent}</b>`);
+    }
+    rDetalle.textContent = `error a 1 cifra significativa · error relativo a 2 cifras significativas · medición original: ${tecleado(inputMedicion.value)}${conFluke ? ` ${selUnidad.value} · error calculado con la tabla Fluke` : ` · error original: ${tecleado(inputError.value)}`}`;
+    if (aviso){ msgError.textContent = aviso; msgError.classList.add('error'); }
     panelResultado.classList.remove('oculto');
   }
 
@@ -459,7 +901,7 @@
   inputMedicion.addEventListener('keydown', (e) => {
     if (e.key === 'Enter'){
       e.preventDefault();
-      inputError.focus();
+      if (selModo.value === 'fluke') calcular(); else inputError.focus();
     }
   });
   inputError.addEventListener('keydown', (e) => {
