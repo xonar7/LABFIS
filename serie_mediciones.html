@@ -137,9 +137,13 @@
   .fila-valor-e input{ flex:1; }
   .btn-e{
     flex-shrink:0;
-    font-family:var(--font-mono);
-    font-size:12.5px;
+    font-size:13px;
+    background:var(--accent);
+    border-color:var(--accent-dark);
+    color:var(--surface-2);
+    font-weight:600;
   }
+  .btn-e:hover{ background:var(--accent-dark); color:#EFFBF4; }
   .hint code{
     font-family:var(--font-mono);
     background:var(--surface-2);
@@ -462,11 +466,11 @@
         <input type="text" id="medicion" inputmode="decimal" enterkeyhint="done" placeholder="ej. 12.30" />
       </div>
       <button id="btn-agregar" type="button">Agregar</button>
-      <button type="button" class="btn-e" data-target="medicion" title="Inserta &quot;e&quot;, p. ej. 1.5 → 1.5e-3">×10ⁿ (e)</button>
+      <button type="button" class="btn-e" data-target="medicion" title="Inserta &quot;×10^&quot;, p. ej. 1.5 → 1.5×10^-3">Insertar ×10ⁿ</button>
     </div>
     <p class="hint" style="font-size:12px; opacity:0.7; margin:0.4rem 0 0;">
-      Para notación científica escribe, p. ej., <code>1.5e-3</code> (no con "^"). En el teclado
-      numérico del celular no hay tecla "e": usa el botón ×10ⁿ (e).
+      Para notación científica escribe, p. ej., <code>1.5×10^-3</code> o usa el botón Insertar ×10ⁿ
+      (como atajo también vale <code>1.5e-3</code>).
     </p>
     <div class="mensaje error" id="msg-medicion"></div>
     <div class="lista-mediciones" id="lista-mediciones"></div>
@@ -508,7 +512,7 @@
       <label class="campo-label" for="precision">Error instrumental — resolución del instrumento (e_i)</label>
       <div class="fila-valor-e">
         <input type="text" id="precision" inputmode="decimal" enterkeyhint="done" placeholder="ej. 0.01" />
-        <button type="button" class="btn-e" data-target="precision" title="Inserta &quot;e&quot;, p. ej. 1.5 → 1.5e-3">×10ⁿ (e)</button>
+        <button type="button" class="btn-e" data-target="precision" title="Inserta &quot;×10^&quot;, p. ej. 1.5 → 1.5×10^-3">Insertar ×10ⁿ</button>
       </div>
     </div>
 
@@ -831,7 +835,7 @@
   function redondearErrorUnaCifra(error){
     if (!(error > 0)) return 0;
     const k = Math.floor(Math.log10(Math.abs(error)));
-    return roundHalfUp(error, -k);
+    return Number(roundHalfUp(error, -k).toPrecision(1)); // evita 99999.99999999999
   }
 
   // Redondea el valor a la misma escala decimal que el error, devolviendo
@@ -846,7 +850,7 @@
   function formatearValorError(valor, error){
     const info = redondearConError(valor, error);
     if (info.modo === 'ingenieria'){
-      return `(${info.valorStr} \u00B1 ${info.errorStr}) \u00D7 10^${info.exponente}`;
+      return `(${info.valorStr} \u00B1 ${info.errorStr}) \u00D710${superindice(info.exponente)}`;
     }
     return `${info.valorStr} \u00B1 ${info.errorStr}`;
   }
@@ -861,7 +865,7 @@
     const pctComa = errorPorcentualStr.replace('.', ',');
     const unidadTxt = unidad ? ` (${unidad})` : '';
     if (info.modo === 'ingenieria'){
-      return `(${valorComa} \u00B1 ${errorComa}) \u00D7 10^${info.exponente}${unidadTxt}; ${pctComa} %`;
+      return `(${valorComa} \u00B1 ${errorComa}) \u00D710${superindice(info.exponente)}${unidadTxt}; ${pctComa} %`;
     }
     return `(${valorComa} \u00B1 ${errorComa})${unidadTxt}; ${pctComa} %`;
   }
@@ -1082,9 +1086,29 @@
     return (Object.is(r, -0) ? 0 : r).toFixed(dec);
   }
 
+  // ---------- Notación ×10ⁿ ----------
+
+  // Lleva "1,5×10^-3" (o x10^, *10^, ·10^) a la forma "1.5e-3" que entiende Number().
+  function normalizar(texto){
+    return texto.replace(/\s+/g, '').replace(/−/g, '-')
+      .replace(/[×xX*·]10\^([+-]?\d+)$/, 'e$1')
+      .replace(',', '.');
+  }
+
+  const superindice = (n) => String(n).replace(/\+/, '').split('')
+    .map(c => c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('');
+
+  // Muestra un número sin la letra "e": 1.5e-7 -> 1.5×10⁻⁷
+  const conPotencia = (x) => String(x).replace(/e([+-]?\d+)/, (_, n) => '×10' + superindice(n));
+
   // ---------- Estado de la aplicación ----------
 
+  // Muestra el dato tal como se escribió; solo "×10^-3" o "e-3" pasan a "×10⁻³".
+  const tecleado = (t) => t.trim()
+    .replace(/\s*(?:[×xX*·]\s*10\s*\^|[eE])\s*([+\-−]?\d+)$/, (_, n) => '×10' + superindice(n.replace('−', '-')));
+
   let mediciones = [];
+  let escritas = []; // texto de cada medición, para mostrarlo igual
   let modoP = 'manual';
 
   const inputPrecision = document.getElementById('precision');
@@ -1163,20 +1187,21 @@
     mediciones.forEach((v, i) => {
       const chip = document.createElement('span');
       chip.className = 'chip';
-      chip.innerHTML = `<span class="idx">${String(i + 1).padStart(2, '0')}</span><span>${v}</span>`;
+      chip.innerHTML = `<span class="idx">${String(i + 1).padStart(2, '0')}</span><span>${escritas[i]}</span>`;
       const del = document.createElement('button');
       del.type = 'button';
       del.textContent = '\u00D7';
-      del.setAttribute('aria-label', `Eliminar medición ${v}`);
+      del.setAttribute('aria-label', `Eliminar medición ${escritas[i]}`);
       del.addEventListener('click', () => {
         mediciones.splice(i, 1);
+        escritas.splice(i, 1);
         renderLista();
       });
       chip.appendChild(del);
       listaEl.appendChild(chip);
     });
     contadorEl.textContent = `${mediciones.length} medición(es) registrada(s) (mínimo 2)`;
-    const precisionManualLista = inputPrecision.value !== '' && !Number.isNaN(Number(inputPrecision.value)) && Number(inputPrecision.value) >= 0;
+    const precisionManualLista = inputPrecision.value !== '' && !Number.isNaN(Number(normalizar(inputPrecision.value))) && Number(normalizar(inputPrecision.value)) >= 0;
     btnCalcular.disabled = !(mediciones.length >= 2 && (modoP === 'fluke' || precisionManualLista));
 
     // Media aritmética parcial: se muestra apenas hay datos cargados,
@@ -1196,31 +1221,31 @@
     if (raw === ''){
       return;
     }
-    const val = Number(raw);
+    const val = Number(normalizar(raw));
     if (Number.isNaN(val)){
       msgMedicion.textContent = `"${raw}" no es un número válido.`;
       msgMedicion.classList.add('error');
       return;
     }
     mediciones.push(val);
+    escritas.push(tecleado(raw));
     inputMedicion.value = '';
     inputMedicion.focus();
     renderLista();
   }
 
-  // El teclado numérico (inputmode="decimal") del celular no tiene la
-  // letra "e": estos botones la insertan en el campo indicado por
-  // data-target, en la posición del cursor, para poder escribir
-  // notación científica (ej. 1.5 -> 1.5e-3) sin esa tecla.
+  // El teclado numérico (inputmode="decimal") del celular no tiene "×" ni "^":
+  // estos botones insertan "×10^" en el campo indicado por data-target.
   document.querySelectorAll('.btn-e').forEach((btn) => {
     btn.addEventListener('click', () => {
       const campo = document.getElementById(btn.dataset.target);
       const val = campo.value;
-      if (/[eE]/.test(val)) { campo.focus(); return; }
+      if (/[eE×^]/.test(val)) { campo.focus(); return; }
       const pos = campo.selectionStart ?? val.length;
-      campo.value = val.slice(0, pos) + 'e' + val.slice(pos);
+      campo.value = val.slice(0, pos) + '×10^' + val.slice(pos);
       campo.focus();
-      campo.setSelectionRange(pos + 1, pos + 1);
+      campo.setSelectionRange(pos + 4, pos + 4);
+      campo.dispatchEvent(new Event('input'));
     });
   });
 
@@ -1238,7 +1263,7 @@
   inputPrecision.addEventListener('keydown', (e) => {
     if (e.key === 'Enter'){
       e.preventDefault();
-      const precisionVal = Number(inputPrecision.value);
+      const precisionVal = Number(normalizar(inputPrecision.value));
       if (inputPrecision.value === '' || Number.isNaN(precisionVal) || precisionVal < 0){
         msgPrecision.textContent = 'Ingrese un error instrumental (e_i) numérico no negativo.';
         msgPrecision.classList.add('error');
@@ -1253,6 +1278,7 @@
 
   btnReiniciar.addEventListener('click', () => {
     mediciones = [];
+    escritas = [];
     inputPrecision.value = '';
     inputMedicion.value = '';
     inputUnidadResultado.value = '';
@@ -1278,6 +1304,7 @@
 
     let precision;
     let datosParaCalculo = mediciones;
+    let factorUnidad = 1; // conversión a la unidad de la tabla Fluke
     let pasosInstrumental = ''; // procedimiento de e_i (solo con Fluke)
 
     if (modoP === 'fluke'){
@@ -1286,6 +1313,7 @@
       const cfg = FLUKE_MODELOS[modeloKey].funciones[funcKey];
       const unidades = FLUKE_UNIDADES[cfg.unidad];
       const unidadSel = unidades.find(u => u.label === selFlukeUnidad.value) || unidades[0];
+      factorUnidad = unidadSel.factor;
       datosParaCalculo = mediciones.map(v => v * unidadSel.factor);
       const mediaPrevia = datosParaCalculo.reduce((a, b) => a + b, 0) / datosParaCalculo.length;
       const bandaKey = cfg.bandas ? selFlukeBanda.value : null;
@@ -1307,8 +1335,8 @@
         ? `± (${cfg.bandas.find(b => b.key === bandaKey).pct} % de la lectura + ${cfg.bandas.find(b => b.key === bandaKey).counts} cuentas)`
         : `± (${r.pct} % de la lectura + ${r.counts} cuentas)`;
       flukeInfoRango.innerHTML =
-        `${FLUKE_MODELOS[modeloKey].nombre} · Rango detectado (según x̄ = ${mediaPrevia.toFixed(4)} ${cfg.unidad}): <strong>${r.rangoLabel}</strong> · resolución ${r.resolucion} ${cfg.unidad}<br>` +
-        `Fórmula aplicada: ${formulaTexto}${r.tipico ? ' (valor típico)' : ''} · e_i crudo = ${r.pCrudo.toFixed(6)} → redondeado a 1 cifra: ${precision}`;
+        `${FLUKE_MODELOS[modeloKey].nombre} · Rango detectado (según x̄ = ${mediaPrevia.toFixed(4)} ${cfg.unidad}): <strong>${r.rangoLabel}</strong> · resolución ${conPotencia(r.resolucion)} ${cfg.unidad}<br>` +
+        `Fórmula aplicada: ${formulaTexto}${r.tipico ? ' (valor típico)' : ''} · e_i crudo = ${r.pCrudo.toFixed(6)} → redondeado a 1 cifra: ${conPotencia(precision)}`;
       flukeInfoRango.classList.remove('oculto');
 
       // Procedimiento de e_i con los números de la serie.
@@ -1320,12 +1348,12 @@
       pasosInstrumental =
         `<div class="cd-bloque">
           <div class="cd-titulo">Error instrumental (e_i) — ${FLUKE_MODELOS[modeloKey].nombre}, paso a paso:</div>
-          <div class="cd-formula">1) De la tabla, rango ${r.rangoLabel}: resolución = ${r.resolucion} ${u}; exactitud = ± (${r.pct} % + ${r.counts} cuentas)${r.tipico ? ' (valor típico)' : ''}</div>
-          <div class="cd-formula">2) Lectura usada: la media, x̄ = ${lectura} ${u}</div>
-          <div class="cd-formula">3) Porcentaje de la lectura: (${r.pct} / 100) × ${lectura} = ${porPct} ${u}</div>
-          <div class="cd-formula">4) Cuentas: ${r.counts} × ${r.resolucion} = ${porCuentas} ${u}</div>
-          <div class="cd-formula">5) Suma: e_i = ${porPct} + ${porCuentas} = ${num(r.pCrudo)} ${u}</div>
-          <div class="cd-formula">6) Redondeado a 1 cifra significativa: e_i = ${precision} ${u}</div>
+          <div class="cd-formula">1) De la tabla, rango ${r.rangoLabel}: resolución = ${conPotencia(r.resolucion)} ${u}; exactitud = ± (${r.pct} % + ${r.counts} cuentas)${r.tipico ? ' (valor típico)' : ''}</div>
+          <div class="cd-formula">2) Lectura usada: la media, x̄ = ${conPotencia(lectura)} ${u}</div>
+          <div class="cd-formula">3) Porcentaje de la lectura: (${r.pct} / 100) × ${conPotencia(lectura)} = ${conPotencia(porPct)} ${u}</div>
+          <div class="cd-formula">4) Cuentas: ${r.counts} × ${conPotencia(r.resolucion)} = ${conPotencia(porCuentas)} ${u}</div>
+          <div class="cd-formula">5) Suma: e_i = ${conPotencia(porPct)} + ${conPotencia(porCuentas)} = ${conPotencia(num(r.pCrudo))} ${u}</div>
+          <div class="cd-formula">6) Redondeado a 1 cifra significativa: e_i = ${conPotencia(precision)} ${u}</div>
         </div>`;
 
       if (r.caveat){
@@ -1333,7 +1361,7 @@
         msgPrecision.classList.add('advertencia');
       }
     } else {
-      precision = Number(inputPrecision.value);
+      precision = Number(normalizar(inputPrecision.value));
       if (Number.isNaN(precision) || precision < 0){
         msgPrecision.textContent = 'Ingrese un error instrumental (e_i) numérico no negativo.';
         msgPrecision.classList.add('error');
@@ -1344,6 +1372,8 @@
 
     const resultados = calcularEstadisticas(datosParaCalculo, precision);
 
+    const textoPrecision = modoP === 'fluke' ? conPotencia(precision) : tecleado(inputPrecision.value);
+
     // ---- PASO 03: tabla de mediciones (N, valor, d_i, d_i²) ----
     const decTabla = 6; // decimales usados solo para esta tabla de trabajo
     let filasHtml = '';
@@ -1352,7 +1382,7 @@
       const di2 = resultados.cuadrados[i];
       filasHtml += `<tr>
         <td>${i + 1}</td>
-        <td>${v}</td>
+        <td>${factorUnidad === 1 ? escritas[i] : conPotencia(v)}</td>
         <td>${fmtTabla(di, decTabla)}</td>
         <td>${fmtTabla(di2, decTabla)}</td>
       </tr>`;
@@ -1405,7 +1435,7 @@
       ['Error de la media (σ_x)', resultados.sigmaMedia.toFixed(10)],
       [modoP === 'fluke'
         ? `Error instrumental (e_i) — ${FLUKE_MODELOS[selFlukeModelo.value].nombre}, Tabla 1 (fórmula del fabricante)`
-        : 'Error instrumental (e_i) — resolución del instrumento', String(precision)]
+        : 'Error instrumental (e_i) — resolución del instrumento', textoPrecision]
     ];
     datosGrid.forEach(([etiqueta, valor]) => {
       const div = document.createElement('div');
@@ -1423,17 +1453,17 @@
     let comparacion;
     if (errorMediaRedondeado > precision){
       criterio = 'Error de la media aritmética (σ_x)';
-      comparacion = `Como σ_x (${errorMediaRedondeado}) > e_i (${precision}) → se selecciona e_x = σ_x`;
+      comparacion = `Como σ_x (${conPotencia(errorMediaRedondeado)}) > e_i (${textoPrecision}) → se selecciona e_x = σ_x`;
       resultadoFinal = formatearValorError(resultados.media, errorMediaRedondeado);
       errorFinal = errorMediaRedondeado;
     } else if (precision > errorMediaRedondeado){
       criterio = 'Error instrumental (e_i)';
-      comparacion = `Como e_i (${precision}) > σ_x (${errorMediaRedondeado}) → se selecciona e_x = e_i`;
+      comparacion = `Como e_i (${textoPrecision}) > σ_x (${conPotencia(errorMediaRedondeado)}) → se selecciona e_x = e_i`;
       resultadoFinal = resultadoConPrecision;
       errorFinal = precision;
     } else {
       criterio = 'Ambos son iguales (σ_x = e_i)';
-      comparacion = `σ_x (${errorMediaRedondeado}) = e_i (${precision})`;
+      comparacion = `σ_x (${conPotencia(errorMediaRedondeado)}) = e_i (${textoPrecision})`;
       resultadoFinal = formatearValorError(resultados.media, errorMediaRedondeado);
       errorFinal = errorMediaRedondeado;
     }
@@ -1460,7 +1490,7 @@
       `La regla consiste en tomar como error final (e_x) el mayor valor entre el error de\n` +
       `la media aritmética (σ_x) y el error instrumental (e_i):\n\n` +
       `e_x = max(σ_x, e_i)\n` +
-      `σ_x = ${errorMediaRedondeado}   |   e_i = ${precision}\n\n` +
+      `σ_x = ${conPotencia(errorMediaRedondeado)}   |   e_i = ${textoPrecision}\n\n` +
       `${comparacion}\n\n` +
       `Criterio seleccionado: <span class="criterio">${criterio}</span>\n\n` +
       `<span class="paso-titulo">Error relativo porcentual</span>\n` +
