@@ -223,6 +223,8 @@
     color:var(--ink-faint);
     text-align:center;
   }
+  #btn-cientifica-medicion, #btn-cientifica-error{ white-space:nowrap; color:var(--accent); border-color:var(--accent); font-weight:600; }
+  .fila-valor-e input{ min-width:0; }
 </style>
 </head>
 <body>
@@ -243,22 +245,22 @@
       <label class="campo-label" for="medicion">Resultado de la medición</label>
       <div class="fila-valor-e">
         <input type="text" id="medicion" inputmode="decimal" enterkeyhint="next" placeholder="ej. 6200000" />
-        <button type="button" id="btn-cientifica-medicion" title="Inserta &quot;e&quot; en el campo, p. ej. 6.2 → 6.2e6">×10ⁿ (e)</button>
+        <button type="button" id="btn-cientifica-medicion" title="Inserta &quot;×10^&quot;, p. ej. 6.2 → 6.2×10^6">Insertar ×10ⁿ</button>
       </div>
     </div>
     <div class="campo">
       <label class="campo-label" for="error">Error absoluto</label>
       <div class="fila-valor-e">
         <input type="text" id="error" inputmode="decimal" enterkeyhint="done" placeholder="ej. 310000" />
-        <button type="button" id="btn-cientifica-error" title="Inserta &quot;e&quot; en el campo, p. ej. 3.1 → 3.1e5">×10ⁿ (e)</button>
+        <button type="button" id="btn-cientifica-error" title="Inserta &quot;×10^&quot;, p. ej. 3.1 → 3.1×10^5">Insertar ×10ⁿ</button>
       </div>
     </div>
     <p class="hint">
       El error absoluto siempre se redondea a <strong>1 cifra significativa</strong> (redondeo
       bancario) y se expresa en notación de ingeniería (exponente múltiplo de 3). La
       medición se redondea después, con la misma cantidad de decimales y el mismo
-      exponente que quedó fijado por el error. Para notación científica escribí, p. ej.,
-      <code>6.2e6</code> (no con "^").
+      exponente que quedó fijado por el error. Para notación científica escribe, p. ej.,
+      <code>6.2×10^6</code> (como atajo también vale <code>6.2e6</code>).
     </p>
     <div class="mensaje error" id="msg-error"></div>
     <div class="acciones">
@@ -267,12 +269,7 @@
     </div>
   </section>
   <section class="readout oculto" id="panel-resultado">
-    <div class="r-bloque" id="bloque-separada">
-      <div class="r-label">Forma separada</div>
-      <div class="r-valor" id="r-separada">—</div>
-    </div>
     <div class="r-bloque">
-      <div class="r-label" id="label-compacta">Forma compacta</div>
       <div class="r-valor compacta" id="r-compacta">—</div>
     </div>
     <div class="r-detalle" id="r-detalle"></div>
@@ -318,7 +315,13 @@
     let decimalesFinal = n - dFinal;
     let exponente, decimalesMantisa, textoMantisa;
 
-    if (decimalesFinal < 0){
+    if (redondeado > 0 && redondeado < 0.001){
+      // Números pequeños: misma regla que Serie de mediciones (×10⁻³, ×10⁻⁶...)
+      const magnitud = Math.floor(Math.log10(redondeado) + 1e-9);
+      exponente = (Math.floor(magnitud / 3) + 1) * 3;
+      decimalesMantisa = exponente - magnitud;
+      textoMantisa = (redondeado / Math.pow(10, exponente)).toFixed(decimalesMantisa);
+    } else if (decimalesFinal < 0){
       // --- Notación de ingeniería (exponente múltiplo de 3) ---
       const exponenteCientifico = dFinal - 1;
       exponente = Math.floor(exponenteCientifico / 3) * 3;
@@ -372,32 +375,42 @@
   const btnCientificaError = document.getElementById('btn-cientifica-error');
   const msgError = document.getElementById('msg-error');
   const panelResultado = document.getElementById('panel-resultado');
-  const bloqueSeparada = document.getElementById('bloque-separada');
-  const labelCompacta = document.getElementById('label-compacta');
-  const rSeparada = document.getElementById('r-separada');
   const rCompacta = document.getElementById('r-compacta');
   const rDetalle = document.getElementById('r-detalle');
 
-  // El teclado numérico (inputmode="decimal") del celular no tiene "e":
-  // este botón la inserta en la posición del cursor para poder escribir
-  // notación científica (ej. 6.2 -> 6.2e6) sin ella.
-  function insertarE(input){
+  // El teclado numérico (inputmode="decimal") del celular no tiene "×" ni "^":
+  // este botón inserta "×10^" en la posición del cursor.
+  function insertarPotencia(input){
     const val = input.value;
-    if (/[eE]/.test(val)) { input.focus(); return; }
+    if (/[eE×^]/.test(val)) { input.focus(); return; }
     const pos = input.selectionStart ?? val.length;
-    input.value = val.slice(0, pos) + 'e' + val.slice(pos);
+    input.value = val.slice(0, pos) + '×10^' + val.slice(pos);
     input.focus();
-    input.setSelectionRange(pos + 1, pos + 1);
+    input.setSelectionRange(pos + 4, pos + 4);
   }
-  btnCientificaMedicion.addEventListener('click', () => insertarE(inputMedicion));
-  btnCientificaError.addEventListener('click', () => insertarE(inputError));
+
+  // Lleva "6,2×10^6" (o x10^, *10^, ·10^) a la forma "6.2e6" que entiende Number().
+  function normalizar(texto){
+    return texto.replace(/\s+/g, '').replace(/−/g, '-')
+      .replace(/[×xX*·]10\^([+-]?\d+)$/, 'e$1')
+      .replace(',', '.');
+  }
+  const superindice = (n) => String(n).replace(/\+/, '').split('')
+    .map(c => c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('');
+  // Muestra el dato tal como se escribió; solo "×10^6" o "e6" pasan a "×10⁶".
+  const tecleado = (t) => t.trim()
+    .replace(/\s*(?:[×xX*·]\s*10\s*\^|[eE])\s*([+\-−]?\d+)$/, (_, n) => '×10' + superindice(n.replace('−', '-')));
+  const conComa = (t) => t.replace(/\./g, ',');
+
+  btnCientificaMedicion.addEventListener('click', () => insertarPotencia(inputMedicion));
+  btnCientificaError.addEventListener('click', () => insertarPotencia(inputError));
 
   function calcular(){
     msgError.classList.remove('error');
     msgError.textContent = '';
 
-    const medicionRaw = inputMedicion.value.trim().replace(',', '.');
-    const errorRaw = inputError.value.trim().replace(',', '.');
+    const medicionRaw = normalizar(inputMedicion.value);
+    const errorRaw = normalizar(inputError.value);
     const medicion = Number(medicionRaw);
     const error = Number(errorRaw);
 
@@ -424,19 +437,21 @@
     const textoMedicion = formatearConComponentes(medicion, comp.exponente, comp.decimalesMantisa);
     const textoError = comp.textoErrorMantisa;
 
-    if (comp.exponente !== 0){
-      const sufijo = `e${comp.exponente}`;
-      bloqueSeparada.classList.remove('oculto');
-      rSeparada.textContent = `${textoMedicion}${sufijo} ± ${textoError}${sufijo}`;
-      rCompacta.textContent = `(${textoMedicion} ± ${textoError})${sufijo}`;
-    } else {
-      // Sin exponente, "forma separada" y "forma compacta" serían idénticas:
-      // se oculta el bloque duplicado, pero el resultado se sigue
-      // mostrando etiquetado como "Forma compacta".
-      bloqueSeparada.classList.add('oculto');
-      rCompacta.textContent = `${textoMedicion} ± ${textoError}`;
+    // Error relativo porcentual, a 2 cifras significativas, con los valores ya redondeados.
+    const valorRedondeado = Number(textoMedicion);
+    let porcentual = '';
+    if (valorRedondeado !== 0){
+      const pct = Math.abs(Number(textoError) / valorRedondeado) * 100;
+      const decimales = 2 - (Math.floor(Math.log10(pct)) + 1);
+      const redondeado = roundHalfEven(pct, decimales);
+      // si al redondear sube de orden (9.96 -> 10) se quita un decimal
+      const finales = 2 - (Math.floor(Math.log10(redondeado)) + 1);
+      porcentual = `; ${conComa(redondeado.toFixed(Math.max(finales, 0)))} %`;
     }
-    rDetalle.textContent = `error a 1 cifra significativa · medición original: ${medicionRaw} · error original: ${errorRaw}`;
+
+    const sufijo = comp.exponente !== 0 ? ` ×10${superindice(comp.exponente)}` : '';
+    rCompacta.textContent = `(${conComa(textoMedicion)} ± ${conComa(textoError)})${sufijo}${porcentual}`;
+    rDetalle.textContent = `error a 1 cifra significativa · error relativo a 2 cifras significativas · medición original: ${tecleado(inputMedicion.value)} · error original: ${tecleado(inputError.value)}`;
     panelResultado.classList.remove('oculto');
   }
 

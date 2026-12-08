@@ -744,10 +744,15 @@
 
   // ---------- Utilidades de redondeo (equivalentes al script Python) ----------
 
-  function roundHalfUp(value, decimals){
+  // Redondeo bancario (mitad al par más cercano). Ej: 0.25 -> 0.2, 0.35 -> 0.4.
+  function roundHalfEven(value, decimals){
     const factor = Math.pow(10, decimals);
-    const nudge = value >= 0 ? 1e-9 : -1e-9;
-    return Math.round(value * factor + nudge) / factor;
+    const scaled = value * factor;
+    const piso = Math.floor(scaled);
+    if (Math.abs(scaled - piso - 0.5) < 1e-9){
+      return (piso % 2 === 0 ? piso : piso + 1) / factor;
+    }
+    return Math.round(scaled) / factor;
   }
 
   // Devuelve la forma en notación de ingeniería (exponente múltiplo de 3)
@@ -770,9 +775,9 @@
 
     function redondearErrorNorm(errorNorm){
       const errAbs = Math.abs(errorNorm);
-      if (errAbs === 0) return { red: roundHalfUp(errorNorm, 0), k: 0 };
+      if (errAbs === 0) return { red: roundHalfEven(errorNorm, 0), k: 0 };
       const k = Math.floor(Math.log10(errAbs));
-      return { red: roundHalfUp(errorNorm, -k), k };
+      return { red: roundHalfEven(errorNorm, -k), k };
     }
 
     let { red: errorNormRed, k } = redondearErrorNorm(errorNorm);
@@ -786,7 +791,7 @@
     }
 
     const decimalesError = Math.max(0, -k);
-    const valorNormRed = roundHalfUp(valorNorm, decimalesError);
+    const valorNormRed = roundHalfEven(valorNorm, decimalesError);
 
     return {
       valorStr: valorNormRed.toFixed(decimalesError),
@@ -805,7 +810,7 @@
     if (error === 0){
       return {
         modo: 'normal',
-        valorStr: roundHalfUp(valor, 10).toFixed(10),
+        valorStr: roundHalfEven(valor, 10).toFixed(10),
         errorStr: (0).toFixed(10)
       };
     }
@@ -815,16 +820,16 @@
       const decimales = -k;
       return {
         modo: 'normal',
-        valorStr: roundHalfUp(valor, decimales).toFixed(decimales),
-        errorStr: roundHalfUp(error, decimales).toFixed(decimales)
+        valorStr: roundHalfEven(valor, decimales).toFixed(decimales),
+        errorStr: roundHalfEven(error, decimales).toFixed(decimales)
       };
     }
 
     // 1 <= error < 10
     return {
       modo: 'normal',
-      valorStr: roundHalfUp(valor, 0).toFixed(0),
-      errorStr: roundHalfUp(error, 0).toFixed(0)
+      valorStr: roundHalfEven(valor, 0).toFixed(0),
+      errorStr: roundHalfEven(error, 0).toFixed(0)
     };
   }
 
@@ -835,7 +840,7 @@
   function redondearErrorUnaCifra(error){
     if (!(error > 0)) return 0;
     const k = Math.floor(Math.log10(Math.abs(error)));
-    return Number(roundHalfUp(error, -k).toPrecision(1)); // evita 99999.99999999999
+    return Number(roundHalfEven(error, -k).toPrecision(1)); // evita 99999.99999999999
   }
 
   // Redondea el valor a la misma escala decimal que el error, devolviendo
@@ -844,7 +849,7 @@
   function redondearValorSegunError(valor, error){
     if (!(error > 0)) return valor;
     const k = Math.floor(Math.log10(Math.abs(error)));
-    return roundHalfUp(valor, -k);
+    return roundHalfEven(valor, -k);
   }
 
   function formatearValorError(valor, error){
@@ -870,15 +875,14 @@
     return `(${valorComa} \u00B1 ${errorComa})${unidadTxt}; ${pctComa} %`;
   }
 
-  // Redondeo a N cifras significativas (round-half-up), para valores sin
-  // error asociado (ej. el error porcentual). Sigue la misma regla de
-  // redondeo (mitad hacia arriba) usada en el resto de la aplicación.
+  // Redondeo a N cifras significativas, para valores sin error asociado
+  // (ej. el error porcentual). Usa el mismo redondeo bancario.
   function redondearCifrasSignificativas(valor, n){
     if (valor === 0) return (0).toFixed(n - 1);
     const absVal = Math.abs(valor);
     const d = Math.floor(Math.log10(absVal)) + 1; // dígitos antes del punto decimal
     const decimales = n - d;
-    const redondeado = roundHalfUp(valor, decimales);
+    const redondeado = roundHalfEven(valor, decimales);
     // Si el redondeo hizo "subir" un orden de magnitud (ej. 9.96 -> 10),
     // recalcular los decimales a mostrar para no imprimir cifras de más.
     const dFinal = redondeado === 0 ? 1 : Math.floor(Math.log10(Math.abs(redondeado))) + 1;
