@@ -1278,6 +1278,7 @@
 
     let precision;
     let datosParaCalculo = mediciones;
+    let pasosInstrumental = ''; // procedimiento de e_i (solo con Fluke)
 
     if (modoP === 'fluke'){
       const modeloKey = selFlukeModelo.value;
@@ -1309,6 +1310,23 @@
         `${FLUKE_MODELOS[modeloKey].nombre} · Rango detectado (según x̄ = ${mediaPrevia.toFixed(4)} ${cfg.unidad}): <strong>${r.rangoLabel}</strong> · resolución ${r.resolucion} ${cfg.unidad}<br>` +
         `Fórmula aplicada: ${formulaTexto}${r.tipico ? ' (valor típico)' : ''} · e_i crudo = ${r.pCrudo.toFixed(6)} → redondeado a 1 cifra: ${precision}`;
       flukeInfoRango.classList.remove('oculto');
+
+      // Procedimiento de e_i con los números de la serie.
+      const num = (x) => Number(x.toPrecision(7));
+      const u = cfg.unidad;
+      const lectura = num(Math.abs(mediaPrevia));
+      const porPct = num(r.pct / 100 * Math.abs(mediaPrevia));
+      const porCuentas = num(r.counts * r.resolucion);
+      pasosInstrumental =
+        `<div class="cd-bloque">
+          <div class="cd-titulo">Error instrumental (e_i) — ${FLUKE_MODELOS[modeloKey].nombre}, paso a paso:</div>
+          <div class="cd-formula">1) De la tabla, rango ${r.rangoLabel}: resolución = ${r.resolucion} ${u}; exactitud = ± (${r.pct} % + ${r.counts} cuentas)${r.tipico ? ' (valor típico)' : ''}</div>
+          <div class="cd-formula">2) Lectura usada: la media, x̄ = ${lectura} ${u}</div>
+          <div class="cd-formula">3) Porcentaje de la lectura: (${r.pct} / 100) × ${lectura} = ${porPct} ${u}</div>
+          <div class="cd-formula">4) Cuentas: ${r.counts} × ${r.resolucion} = ${porCuentas} ${u}</div>
+          <div class="cd-formula">5) Suma: e_i = ${porPct} + ${porCuentas} = ${num(r.pCrudo)} ${u}</div>
+          <div class="cd-formula">6) Redondeado a 1 cifra significativa: e_i = ${precision} ${u}</div>
+        </div>`;
 
       if (r.caveat){
         msgPrecision.textContent = r.caveat;
@@ -1373,7 +1391,7 @@
       <div class="cd-bloque">
         <div class="cd-titulo">Error de la media aritmética (\u03C3_x = \u03C3_(n-1)/\u221AN):</div>
         <div class="cd-formula">\u03C3_x = \u03C3_(n-1) / \u221AN = ${fmtTabla(resultados.sigmaNMinus1, decTabla)} / \u221A${resultados.n} = ${fmtTabla(resultados.sigmaMedia, decTabla)}</div>
-      </div>`;
+      </div>` + pasosInstrumental;
 
     document.getElementById('panel-tabla-calculos').classList.remove('oculto');
 
